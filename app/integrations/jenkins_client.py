@@ -8,7 +8,7 @@ Falls back to realistic mock data if JENKINS_URL is not set or Jenkins is unreac
 import os
 import random
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +167,7 @@ def _mock_build_status(build_number: int) -> dict:
         "number": build_number,
         "result": random.choice(results),
         "duration_ms": random.randint(30_000, 300_000),
-        "timestamp": int((datetime.utcnow() - timedelta(minutes=random.randint(5, 120))).timestamp() * 1000),
+        "timestamp": int((datetime.now(timezone.utc) - timedelta(minutes=random.randint(5, 120))).timestamp() * 1000),
         "url": f"http://localhost:8080/job/CortexCICD/{build_number}/",
         "building": False,
     }

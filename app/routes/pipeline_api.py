@@ -1,8 +1,10 @@
+import logging
 from flask import Blueprint, jsonify, request
 
 from app.auth_guard import _auth, check_role
 
 pipeline_api_bp = Blueprint('pipeline_api', __name__, url_prefix="/api")
+logger = logging.getLogger(__name__)
 
 
 @pipeline_api_bp.route("/pipeline/run", methods=["POST"])
@@ -55,8 +57,11 @@ def api_predict(run_id):
     try:
         from app.services.prediction_service import get_prediction_for_run
         return jsonify(get_prediction_for_run(run_id))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[PipelineAPI] api_predict error: %s", exc)
+        return jsonify({"error": "Failed to compute failure prediction."}), 500
 
 
 @pipeline_api_bp.route("/ml/retrain", methods=["POST"])
@@ -100,7 +105,8 @@ def api_analyze():
             cleaned["risk_score"],
         ))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[PipelineAPI] api_analyze error: %s", exc)
+        return jsonify({"error": "Failed to analyze failure."}), 500
 
 
 @pipeline_api_bp.route("/heal/<run_id>", methods=["POST"])
@@ -115,7 +121,8 @@ def api_heal(run_id):
         from app.services.healing_service import trigger_healing_now
         return jsonify(trigger_healing_now(run_id, request.json or {}))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[PipelineAPI] api_heal error: %s", exc)
+        return jsonify({"error": "Failed to trigger healing cycle."}), 500
 
 
 @pipeline_api_bp.route("/healing/status")
@@ -127,4 +134,5 @@ def api_healing_status():
         from app.services.healing_service import get_healing_status
         return jsonify(get_healing_status())
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[PipelineAPI] api_healing_status error: %s", exc)
+        return jsonify({"error": "Failed to retrieve healing status."}), 500

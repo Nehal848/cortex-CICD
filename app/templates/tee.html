@@ -257,10 +257,11 @@
 
       // Banner
       const overall = data.overall_status || 'OK';
+      const enclave = data.enclave || {};
       document.getElementById('banner-title').textContent =
         `TEE Enclave — ${overall === 'OK' ? 'Fully Operational' : overall}`;
       document.getElementById('banner-sub').textContent =
-        `Platform: ${data.platform || 'Intel SGX (Simulated)'} · Mode: ${data.mode || 'simulated'}`;
+        `Platform: ${enclave.platform || data.platform || 'Intel SGX (Simulated)'} · Mode: ${enclave.mode || data.mode || 'simulated'}`;
       const chips = document.getElementById('banner-chips');
       chips.innerHTML = `
         <span class="tee-chip verified">✓ Verified</span>
@@ -326,9 +327,34 @@
     try {
       const resp = await fetch('/api/tee/secrets');
       const data = await resp.json();
-      document.getElementById('vs-count').textContent = data.count ?? '—';
-      document.getElementById('vs-mode').textContent  = data.mode  || 'simulated';
+      document.getElementById('vs-count').textContent = data.secret_count ?? data.count ?? '0';
+      document.getElementById('vs-mode').textContent  = data.algorithm || data.mode || 'AES-256-GCM';
     } catch (e) { /* silent */ }
+  }
+
+  function randomHexNonce(byteLen = 16) {
+    const bytes = new Uint8Array(byteLen);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < byteLen; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function appendResultField(parent, keyText, valText, valColor) {
+    const row = document.createElement('div');
+    row.className = 'ar-field';
+    const kEl = document.createElement('span');
+    kEl.className = 'af-key';
+    kEl.textContent = keyText;
+    const vEl = document.createElement('span');
+    vEl.className = 'af-val';
+    if (valColor) vEl.style.color = valColor;
+    vEl.textContent = String(valText ?? '');
+    row.appendChild(kEl);
+    row.appendChild(vEl);
+    parent.appendChild(row);
   }
 
   // Fresh attestation
@@ -338,17 +364,18 @@
     btn.disabled = true;
     const res = document.getElementById('attest-result');
     try {
-      const nonce = Math.random().toString(36).substring(2, 18);
-      const resp  = await fetch(`/api/tee/attestation?nonce=${nonce}`);
+      const nonce = randomHexNonce(16);
+      const resp  = await fetch(`/api/tee/attestation?nonce=${encodeURIComponent(nonce)}`);
       const data  = await resp.json();
       renderAttestation(data);
-      res.className = 'attest-result ar-verified';
+      const ok = data.verification_status === 'VERIFIED';
+      res.className = `attest-result ${ok ? 'ar-verified' : 'ar-failed'}`;
       res.style.display = 'block';
-      res.innerHTML = `
-        <div class="ar-field"><span class="af-key">Verification</span><span class="af-val" style="color:#4ade80">✓ ${data.verification_status}</span></div>
-        <div class="ar-field"><span class="af-key">Nonce Used</span><span class="af-val">${nonce}</span></div>
-        <div class="ar-field"><span class="af-key">IAS Report ID</span><span class="af-val">${data.ias_report_id}</span></div>
-        <div class="ar-field"><span class="af-key">Security Score</span><span class="af-val">${data.security_score}/100</span></div>`;
+      res.textContent = '';
+      appendResultField(res, 'Verification', `${ok ? '✓' : '✗'} ${data.verification_status || 'FAILED'}`, ok ? '#4ade80' : '#f87171');
+      appendResultField(res, 'Nonce Used', nonce);
+      appendResultField(res, 'IAS Report ID', data.ias_report_id || '—');
+      appendResultField(res, 'Security Score', `${data.security_score ?? 0}/100`);
     } catch (e) {
       res.className = 'attest-result ar-failed';
       res.style.display = 'block';
@@ -379,10 +406,11 @@
         body: JSON.stringify({key, value}),
       });
       const data = await resp.json();
-      res.className = `seal-result ${data.success ? 'sr-ok' : 'sr-err'}`;
-      res.textContent = data.message || (data.success ? 'Secret sealed successfully.' : 'Failed to seal secret.');
+      const ok = resp.ok && !!data.success;
+      res.className = `seal-result ${ok ? 'sr-ok' : 'sr-err'}`;
+      res.textContent = data.message || data.error || (ok ? 'Secret sealed successfully.' : 'Failed to seal secret.');
       res.style.display = 'block';
-      if (data.success) {
+      if (ok) {
         document.getElementById('seal-key').value   = '';
         document.getElementById('seal-value').value = '';
         loadVault();

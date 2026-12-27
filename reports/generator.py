@@ -76,7 +76,7 @@ def _pipeline_pdf(runs: list[dict], stats: dict) -> bytes:
     body_style  = ParagraphStyle("body",  parent=styles["Normal"], fontSize=10, leading=14)
 
     story.append(Paragraph("CortexCICD — Pipeline Report", title_style))
-    story.append(Paragraph(f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}", sub_style))
+    story.append(Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}", sub_style))
     story.append(Spacer(1, 0.5*cm))
 
     # Stats summary table
@@ -205,7 +205,7 @@ def _healing_pdf(events: list[dict]) -> bytes:
     title_style = ParagraphStyle("title", parent=styles["Title"],
                                  textColor=colors.HexColor("#58a6ff"), fontSize=20)
     story.append(Paragraph("Self-Healing Report", title_style))
-    story.append(Paragraph(f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}",
+    story.append(Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
                             ParagraphStyle("sub", parent=styles["Normal"], textColor=colors.grey, fontSize=10)))
     story.append(Spacer(1, 0.5*cm))
 
@@ -247,14 +247,14 @@ def _add_table(story, data, col_widths=None):
 
 def _pipeline_json(runs, stats) -> bytes:
     return json.dumps({"type": "pipeline_report", "stats": stats, "runs": runs,
-                       "generated": datetime.utcnow().isoformat()}, indent=2).encode()
+                       "generated": datetime.now(timezone.utc).isoformat()}, indent=2).encode()
 
 
 def _ai_json(run_id, prediction, rca) -> bytes:
     return json.dumps({"type": "ai_report", "run_id": run_id, "prediction": prediction, "rca": rca,
-                       "generated": datetime.utcnow().isoformat()}, indent=2).encode()
+                       "generated": datetime.now(timezone.utc).isoformat()}, indent=2).encode()
 
 
 def _healing_json(events) -> bytes:
     return json.dumps({"type": "healing_report", "events": events,
-                       "generated": datetime.utcnow().isoformat()}, indent=2).encode()
+                       "generated": datetime.now(timezone.utc).isoformat()}, indent=2).encode()

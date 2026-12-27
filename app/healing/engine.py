@@ -6,7 +6,7 @@ Orchestrates the healing workflow:
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ class HealingEngine:
                 failure_type=failure_type or "Unknown",
                 strategy=strategy.name,
                 outcome=outcome,
-                created_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc).replace(tzinfo=None),
             )
             self.db.session.add(event)
 

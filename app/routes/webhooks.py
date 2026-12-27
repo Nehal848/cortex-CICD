@@ -181,8 +181,8 @@ def _trigger_from_webhook(
             "mock":    result.get("mock", False),
         }), 201
     except Exception as exc:
-        logger.error("[Webhook/GitHub] trigger_pipeline error: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[Webhook/GitHub] trigger_pipeline error: %s", exc)
+        return jsonify({"error": "Failed to trigger pipeline."}), 500
 
 
 # ── Jenkins Webhook ────────────────────────────────────────────────
@@ -263,8 +263,8 @@ def jenkins_webhook():
         }), 200
 
     except Exception as exc:
-        logger.error("[Webhook/Jenkins] Error: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[Webhook/Jenkins] Error: %s", exc)
+        return jsonify({"error": "Failed to process Jenkins webhook."}), 500
 
 
 # ── Prometheus Alertmanager Webhook ───────────────────────────────
@@ -353,8 +353,8 @@ def prometheus_webhook():
         }), 201
 
     except Exception as exc:
-        logger.error("[Webhook/Prometheus] Error: %s", exc)
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[Webhook/Prometheus] Error: %s", exc)
+        return jsonify({"error": "Failed to process Prometheus webhook."}), 500
 
 
 def _try_healing_from_alert(labels: dict, annotations: dict, triggered: list):

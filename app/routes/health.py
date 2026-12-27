@@ -54,7 +54,8 @@ def readyz():
         db.session.execute(db.text("SELECT 1"))
         checks["database"] = {"status": "ok"}
     except Exception as exc:
-        checks["database"] = {"status": "error", "detail": str(exc)}
+        logger.warning("[Readyz] DB check failed: %s", exc)
+        checks["database"] = {"status": "error", "detail": "database unavailable"}
         all_ok = False
 
     # ── Check: Healing Scheduler ──────────────────────────────────
@@ -67,7 +68,8 @@ def readyz():
         }
         # degraded is still ready — threading fallback works fine
     except Exception as exc:
-        checks["healing_scheduler"] = {"status": "error", "detail": str(exc)}
+        logger.warning("[Readyz] Scheduler check failed: %s", exc)
+        checks["healing_scheduler"] = {"status": "error", "detail": "scheduler unavailable"}
         all_ok = False
 
     # ── Check: Status Poller ──────────────────────────────────────
@@ -79,7 +81,8 @@ def readyz():
             "detail": "running" if running else "not started",
         }
     except Exception as exc:
-        checks["status_poller"] = {"status": "error", "detail": str(exc)}
+        logger.warning("[Readyz] StatusPoller check failed: %s", exc)
+        checks["status_poller"] = {"status": "error", "detail": "poller unavailable"}
 
     http_status = 200 if all_ok else 503
     return jsonify({

@@ -48,7 +48,7 @@
               <h4 class="alert-title-text {{ text_color }}">{{ alert.title }}</h4>
               <span class="badge" style="font-size: 0.7rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);" id="badge-{{ alert.id }}">{{ alert.status }}</span>
             </div>
-            <p class="alert-desc-text">{{ alert.description }} | Source: {{ alert.source }} | {{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+            <p class="alert-desc-text">Source: {{ alert.source }} | {{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
             
             <div style="margin-top: 10px; display: flex; gap: 8px;">
               {% if alert.status == 'Active' %}
@@ -94,13 +94,12 @@
           setTimeout(() => window.location.reload(), 1000);
         } else {
           const err = await response.json();
-          showFlashNotification(`Failed to ${action} alert: ${err.message}`, 'var(--red-gauge)');
+          const msg = err.error || (err.errors && err.errors.join(', ')) || err.message || `HTTP ${response.status}`;
+          showFlashNotification(`Failed to ${action} alert: ${msg}`, 'var(--red-gauge)');
         }
       } catch (err) {
         showFlashNotification(`Error executing action: ${err}`, 'var(--red-gauge)');
       }
     }
   </script>
-
-  </div>
 {% endblock %}

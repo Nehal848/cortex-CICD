@@ -2,7 +2,7 @@ import logging
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from app.db import db
 from app.models import PipelineRun, Deployment, HealingEvent, Alert
@@ -136,7 +136,7 @@ def trigger_pipeline(
                 triggered_by=triggered_by,
                 duration_secs=0,
                 risk_score=computed_risk,
-                created_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc).replace(tzinfo=None),
                 jenkins_build_number=jenkins_build_num,
                 jenkins_job_name=job_name,
                 files_changed=files_changed or 10,

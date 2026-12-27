@@ -1,3 +1,4 @@
+import logging
 import os
 
 from flask import Blueprint, jsonify, request
@@ -5,6 +6,7 @@ from flask import Blueprint, jsonify, request
 from app.auth_guard import _auth, check_role
 
 security_api_bp = Blueprint('security_api', __name__, url_prefix="/api")
+logger = logging.getLogger(__name__)
 
 
 # --- TEE ---
@@ -17,7 +19,8 @@ def tee_status():
         from app.tee import secrets as tee_secrets
         return jsonify(tee_secrets.get_tee_summary())
     except Exception as exc:
-        return jsonify({"error": str(exc), "overall_status": "Error"}), 500
+        logger.exception("[SecurityAPI] tee_status error: %s", exc)
+        return jsonify({"error": "Failed to load TEE status.", "overall_status": "Error"}), 500
 
 
 @security_api_bp.route("/tee/attestation")
@@ -29,7 +32,8 @@ def tee_attestation():
         from app.tee import attestation
         return jsonify(attestation.generate_attestation_report(request.args.get("nonce", None)))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[SecurityAPI] tee_attestation error: %s", exc)
+        return jsonify({"error": "Failed to generate attestation report."}), 500
 
 
 @security_api_bp.route("/tee/seal", methods=["POST"])
@@ -47,7 +51,8 @@ def tee_seal():
         from app.tee import secure_storage
         return jsonify({"success": secure_storage.store_secret(data["key"], data["value"]), "message": f"Secret '{data['key']}' sealed."})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[SecurityAPI] tee_seal error: %s", exc)
+        return jsonify({"error": "Failed to seal secret."}), 500
 
 
 @security_api_bp.route("/tee/secrets")
@@ -59,7 +64,8 @@ def tee_secrets_list():
         from app.tee import secure_storage
         return jsonify(secure_storage.get_store_info())
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[SecurityAPI] tee_secrets_list error: %s", exc)
+        return jsonify({"error": "Failed to inspect secret store."}), 500
 
 
 # --- SECURITY ---
@@ -83,7 +89,8 @@ def security_scan():
             notify_security_issue(cleaned["image"], result["critical"], result["high"])
         return jsonify(result)
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[SecurityAPI] security_scan error: %s", exc)
+        return jsonify({"error": "Container image scan failed."}), 500
 
 
 @security_api_bp.route("/security/secrets")
@@ -95,7 +102,8 @@ def security_secrets_scan():
         from app.security import secret_scanner
         return jsonify(secret_scanner.scan_directory(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[SecurityAPI] security_secrets_scan error: %s", exc)
+        return jsonify({"error": "Secret scan failed."}), 500
 
 
 @security_api_bp.route("/security/sbom", methods=["POST"])

@@ -1,5 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from .db import db
+
+
+def _utcnow_naive() -> datetime:
+    """Return current UTC time as a naive datetime matching SQLite/PostgreSQL columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class PipelineRun(db.Model):
@@ -16,7 +21,7 @@ class PipelineRun(db.Model):
     triggered_by = db.Column(db.String(40), nullable=False)              # GitPush | Manual | Scheduled
     duration_secs = db.Column(db.Integer, default=0)
     risk_score  = db.Column(db.Integer, default=0)                       # 0-100
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at  = db.Column(db.DateTime, default=_utcnow_naive)
 
     # Jenkins integration — set when a real build is triggered
     jenkins_build_number = db.Column(db.Integer, nullable=True)          # e.g. 142
@@ -29,7 +34,7 @@ class PipelineRun(db.Model):
     # Alias so templates can use run.timestamp (human-readable)
     @property
     def timestamp(self):
-        delta = datetime.utcnow() - self.created_at
+        delta = _utcnow_naive() - self.created_at
         secs  = int(delta.total_seconds())
         if secs < 60:
             return "Just now"
@@ -50,11 +55,11 @@ class Deployment(db.Model):
     version     = db.Column(db.String(30), nullable=False)
     status      = db.Column(db.String(20), nullable=False)   # Running | Stopped | Failed | Pending
     deployed_by = db.Column(db.String(60), nullable=False)
-    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at  = db.Column(db.DateTime, default=_utcnow_naive)
 
     @property
     def timestamp(self):
-        delta = datetime.utcnow() - self.created_at
+        delta = _utcnow_naive() - self.created_at
         secs  = int(delta.total_seconds())
         if secs < 60:
             return "Just now"
@@ -74,11 +79,11 @@ class HealingEvent(db.Model):
     failure_type = db.Column(db.String(80), nullable=False)   # e.g. "Test Failure", "OOM", "Timeout"
     strategy     = db.Column(db.String(40), nullable=False)   # Auto Retry | Rollback | Pod Restart | Scale Up | Escalate
     outcome      = db.Column(db.String(20), nullable=False)   # Resolved | Failed | Escalated
-    created_at   = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at   = db.Column(db.DateTime, default=_utcnow_naive)
 
     @property
     def timestamp(self):
-        delta = datetime.utcnow() - self.created_at
+        delta = _utcnow_naive() - self.created_at
         secs  = int(delta.total_seconds())
         if secs < 60:
             return "Just now"
@@ -98,7 +103,7 @@ class Alert(db.Model):
     severity   = db.Column(db.String(20), nullable=False)   # Critical | High | Medium | Low
     source     = db.Column(db.String(60), nullable=False)
     status     = db.Column(db.String(20), nullable=False)   # Active | Acknowledged | Silenced | Resolved | Archived
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=_utcnow_naive)
 
     # Lifecycle tracking fields (v1.2)
     acknowledged_by = db.Column(db.String(60),   nullable=True)
@@ -109,7 +114,7 @@ class Alert(db.Model):
 
     @property
     def timestamp(self):
-        delta = datetime.utcnow() - self.created_at
+        delta = _utcnow_naive() - self.created_at
         secs  = int(delta.total_seconds())
         if secs < 60:
             return "Just now"
@@ -131,7 +136,7 @@ class User(db.Model):
     role                 = db.Column(db.String(30), default="admin")
     api_token_hash       = db.Column(db.String(128), nullable=True)
     api_token_expires_at = db.Column(db.DateTime, nullable=True)
-    created_at           = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at           = db.Column(db.DateTime, default=_utcnow_naive)
 
     @classmethod
     def get_role(cls, username: str) -> str:
@@ -159,7 +164,7 @@ class PlatformSetting(db.Model):
     id         = db.Column(db.Integer, primary_key=True)
     key        = db.Column(db.String(80), unique=True, nullable=False)
     value      = db.Column(db.String(255), nullable=False)
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=_utcnow_naive, onupdate=_utcnow_naive)
 
     @classmethod
     def get_value(cls, key: str, default: str | None = None) -> str | None:

@@ -326,7 +326,7 @@
     await log('[Engine] Executing strategy…', 'info');
 
     try {
-      const resp = await fetch('/api/heal/' + runId, {
+      const resp = await fetch('/api/heal/' + encodeURIComponent(runId), {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(ctx),
@@ -342,19 +342,29 @@
       // Log actions taken
       (data.actions_taken || []).forEach(a => log('[Action] ' + a, 'info'));
 
-      const success = data.success;
+      const success = resp.ok && !!data.success;
       const outcome = data.outcome || (success ? 'Resolved' : 'Escalated');
 
-      await log('[Done] ' + (data.message || 'Healing complete.'), success ? 'success' : 'warn');
+      await log('[Done] ' + (data.message || data.error || 'Healing complete.'), success ? 'success' : 'warn');
 
       const cls = outcome === 'Resolved' ? 'outcome-resolved' :
                   outcome === 'Escalated' ? 'outcome-escalated' : 'outcome-failed';
       const ico = outcome === 'Resolved' ? 'fa-circle-check' :
                   outcome === 'Escalated' ? 'fa-triangle-exclamation' : 'fa-circle-xmark';
-      outcomeBadge.innerHTML = `<span class="outcome-badge ${cls}">
-        <i class="fa-solid ${ico}"></i> ${outcome}
-        ${data.mock ? ' <span style="opacity:.6;font-weight:400">(mock mode)</span>' : ''}
-      </span>`;
+      outcomeBadge.textContent = '';
+      const badge = document.createElement('span');
+      badge.className = `outcome-badge ${cls}`;
+      const iconEl = document.createElement('i');
+      iconEl.className = `fa-solid ${ico}`;
+      badge.appendChild(iconEl);
+      badge.appendChild(document.createTextNode(' ' + String(outcome)));
+      if (data.mock) {
+        const mockNote = document.createElement('span');
+        mockNote.style.cssText = 'opacity:.6;font-weight:400';
+        mockNote.textContent = ' (mock mode)';
+        badge.appendChild(mockNote);
+      }
+      outcomeBadge.appendChild(badge);
 
       // Refresh history after a moment
       setTimeout(refreshHistory, 1000);

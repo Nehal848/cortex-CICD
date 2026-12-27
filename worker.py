@@ -92,12 +92,43 @@ def _check_resource_thresholds(app, cpu_val: float, mem_val: float) -> list[str]
     return created_titles
 
 
+def _acquire_leader_lock(lock_key: str = "cortex:worker:leader", ttl_secs: int = 45) -> bool:
+    """
+    Best-effort distributed leader lock via Redis SET NX EX.
+    Allows multi-replica worker deployments to avoid duplicate polling ticks.
+    When REDIS_URL is unset or unreachable, returns True (single-node mode).
+    """
+    url = (os.getenv("REDIS_URL") or "").strip()
+    if not url:
+        return True
+    try:
+        import redis
+        import socket
+
+        owner = f"{socket.gethostname()}:{os.getpid()}"
+        client = redis.Redis.from_url(url, decode_responses=True, socket_connect_timeout=2)
+        acquired = client.set(lock_key, owner, nx=True, ex=ttl_secs)
+        if acquired:
+            return True
+        if client.get(lock_key) == owner:
+            client.expire(lock_key, ttl_secs)
+            return True
+        return False
+    except Exception as exc:
+        logger.debug("[Worker] Redis leader lock unavailable (%s) — proceeding locally.", exc)
+        return True
+
+
 def main(run_once: bool = False) -> None:
     """Boot Flask app context and start worker loops cleanly."""
     app = create_app(enable_background=False)
-    scheduler.start(app, db, HealingEvent, PipelineRun)
-    status_poller.start(app, db)
-    logger.info("[Worker] Cortex worker started (scheduler + status poller active).")
+    is_leader = _acquire_leader_lock()
+    if is_leader:
+        scheduler.start(app, db, HealingEvent, PipelineRun)
+        status_poller.start(app, db)
+        logger.info("[Worker] Cortex worker started as leader (scheduler + status poller active).")
+    else:
+        logger.info("[Worker] Standby worker started (another replica holds leader lock).")
 
     if run_once:
         return
@@ -114,6 +145,20 @@ def main(run_once: bool = False) -> None:
 
     while not stop_event.wait(timeout=30):
         try:
+            now_leader = _acquire_leader_lock()
+            if now_leader and not is_leader:
+                scheduler.start(app, db, HealingEvent, PipelineRun)
+                status_poller.start(app, db)
+                logger.info("[Worker] Promoted to leader — polling loops started.")
+            elif not now_leader and is_leader:
+                scheduler.stop()
+                status_poller.stop()
+                logger.info("[Worker] Lost leader lock — polling loops paused.")
+            is_leader = now_leader
+
+            if not is_leader:
+                continue
+
             cpu_val = pc.get_cpu_usage()
             mem_val = pc.get_memory_usage()
             disk_val = pc.get_disk_usage()

@@ -406,7 +406,7 @@ def _try_healing_from_alert(labels: dict, annotations: dict, triggered: list):
             triggered_by="PrometheusAlert",
             duration_secs=0,
             risk_score=85,
-            created_at=datetime.utcnow(),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None),
         )
         db.session.add(run)
         db.session.flush()  # get ID without full commit

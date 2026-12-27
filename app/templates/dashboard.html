@@ -99,7 +99,7 @@
     <div class="dashboard-card">
       <div>
         <div class="card-label">Failed Builds</div>
-        <div class="card-value" id="failed-builds-val">{{ stats.failed }}</div>
+        <div class="card-value" id="failed-builds-val">{{ stats.failed_builds }}</div>
         <div class="card-meta" id="failed-builds-meta">Auto-rollback active</div>
       </div>
       <div class="card-visual-container">
@@ -111,7 +111,7 @@
     <div class="dashboard-card">
       <div>
         <div class="card-label">Total Healed Runs</div>
-        <div class="card-value" id="healing-actions-val">{{ stats.healed }}</div>
+        <div class="card-value" id="healing-actions-val">{{ stats.healed_runs }}</div>
         <div class="card-meta">Success rate: 100%</div>
       </div>
       <div class="card-visual-container">
@@ -346,51 +346,74 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      const btnSimulate = document.getElementById('btn-simulate-heal');
       const container = document.getElementById('ai-timeline-container');
-      
-      if(btnSimulate && container) {
+      const btnSimulate = document.getElementById('btn-simulate-heal');
+
+      // Listen for simulation start without duplicating app.js's primary handler
+      if (btnSimulate && container) {
         btnSimulate.addEventListener('click', async () => {
-          btnSimulate.disabled = true;
-          btnSimulate.innerHTML = '<span class="btn-icon-highlight"><i class="fa-solid fa-spinner fa-spin"></i></span><span>Simulating...</span>';
-          
-          container.innerHTML = '<div class="ai-timeline" id="ai-timeline"></div>';
-          const tl = document.getElementById('ai-timeline');
-          
+          if (container.dataset.running === 'true') return;
+          container.dataset.running = 'true';
+          container.textContent = '';
+
+          const tl = document.createElement('div');
+          tl.className = 'ai-timeline';
+          tl.id = 'ai-timeline';
+          container.appendChild(tl);
+
           const steps = [
             { class: 'td-red', icon: 'fa-triangle-exclamation', title: 'Deployment Failed', desc: 'Pod cortex-api crashed repeatedly.', delay: 500 },
             { class: 'td-purple', icon: 'fa-brain', title: 'AI Detected CrashLoopBackOff', desc: 'Intercepted failure via Jenkins webhook.', delay: 1200 },
-            { class: 'td-blue', icon: 'fa-magnifying-glass', title: 'Root Cause Identified', desc: '<div class="tl-cause-box">OOMKilled: memory limit exceeded</div>', delay: 1200 },
+            { class: 'td-blue', icon: 'fa-magnifying-glass', title: 'Root Cause Identified', cause: 'OOMKilled: memory limit exceeded', delay: 1200 },
             { class: 'td-amber', icon: 'fa-gears', title: 'Execute Strategy (Scale/Restart)', desc: 'Increased memory limit from 256Mi to 512Mi and restarted pod.', delay: 1500 },
             { class: 'td-green', icon: 'fa-shield-check', title: 'Health Check Passed', desc: 'Deployment is stable and receiving traffic.', delay: 1200 },
             { class: 'td-green', icon: 'fa-check', title: 'Deployment Restored', desc: 'Incident fully resolved autonomously.', delay: 800 }
           ];
 
           let currentTime = new Date();
-          
-          for(let i=0; i<steps.length; i++) {
+          for (let i = 0; i < steps.length; i++) {
             const step = steps[i];
             await new Promise(r => setTimeout(r, step.delay));
-            
-            if(i > 0) currentTime = new Date(currentTime.getTime() + Math.random() * 2000 + 1000);
+            if (i > 0) currentTime = new Date(currentTime.getTime() + Math.random() * 2000 + 1000);
             const timeStr = currentTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
-            
+
             const div = document.createElement('div');
             div.className = 'timeline-item';
-            div.innerHTML = `
-              <div class="timeline-dot ${step.class}"><i class="fa-solid ${step.icon}"></i></div>
-              <div class="tl-time">${timeStr}</div>
-              <div class="tl-title">${step.title}</div>
-              <div class="tl-desc">${step.desc}</div>
-            `;
+
+            const dot = document.createElement('div');
+            dot.className = `timeline-dot ${step.class}`;
+            const icon = document.createElement('i');
+            icon.className = `fa-solid ${step.icon}`;
+            dot.appendChild(icon);
+
+            const tEl = document.createElement('div');
+            tEl.className = 'tl-time';
+            tEl.textContent = timeStr;
+
+            const titleEl = document.createElement('div');
+            titleEl.className = 'tl-title';
+            titleEl.textContent = step.title;
+
+            const descEl = document.createElement('div');
+            descEl.className = 'tl-desc';
+            if (step.cause) {
+              const causeBox = document.createElement('div');
+              causeBox.className = 'tl-cause-box';
+              causeBox.textContent = step.cause;
+              descEl.appendChild(causeBox);
+            } else {
+              descEl.textContent = step.desc;
+            }
+
+            div.appendChild(dot);
+            div.appendChild(tEl);
+            div.appendChild(titleEl);
+            div.appendChild(descEl);
             tl.appendChild(div);
-            // trigger reflow for animation
-            void div.offsetWidth; 
+            void div.offsetWidth;
             div.classList.add('show');
           }
-          
-          btnSimulate.disabled = false;
-          btnSimulate.innerHTML = '<span class="btn-icon-highlight"><i class="fa-solid fa-wand-magic-sparkles"></i></span><span>Simulate Failure & Heal</span>';
+          container.dataset.running = 'false';
         });
       }
     });

@@ -13,7 +13,7 @@ import hmac
 import logging
 import os
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, current_app
 
@@ -334,7 +334,7 @@ def prometheus_webhook():
                 severity=severity if severity in ("Critical", "High", "Medium", "Low") else "Medium",
                 source="Prometheus",
                 status="Active",
-                created_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc).replace(tzinfo=None),
             )
             db.session.add(new_alert)
             created += 1
@@ -397,7 +397,7 @@ def _try_healing_from_alert(labels: dict, annotations: dict, triggered: list):
         from app.healing import scheduler as healing_scheduler
 
         # Create a unique synthetic run ID for infra-triggered healing
-        run_id = f"INFRA-{int(datetime.utcnow().timestamp())}-{uuid.uuid4().hex[:6]}"
+        run_id = f"INFRA-{int(datetime.now(timezone.utc).timestamp())}-{uuid.uuid4().hex[:6]}"
         run = PipelineRun(
             run_id=run_id,
             repo="CortexCICD/Self-Healing-CI-CD",

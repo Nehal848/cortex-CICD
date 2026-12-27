@@ -8,7 +8,7 @@ Redis Pub/Sub when running in multi-container deployments (Docker/K8s).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 import os
 import signal
@@ -78,7 +78,7 @@ def _check_resource_thresholds(app, cpu_val: float, mem_val: float) -> list[str]
                 severity=severity,
                 source="Prometheus",
                 status="Active",
-                created_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc).replace(tzinfo=None),
             )
             db.session.add(alert)
             db.session.commit()

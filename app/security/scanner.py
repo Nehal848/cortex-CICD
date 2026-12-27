@@ -9,7 +9,7 @@ import os
 import json
 import logging
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +150,7 @@ def _parse_trivy_output(target: str, data: dict) -> dict:
         "low":             counts["LOW"],
         "total":           sum(counts.values()),
         "vulnerabilities": vulns[:50],   # cap at 50 for display
-        "scan_time":       datetime.utcnow().isoformat(),
+        "scan_time":       datetime.now(timezone.utc).isoformat(),
         "source":          "trivy",
     }
 
@@ -176,6 +176,6 @@ def _mock_scan(image_name: str) -> dict:
             {"id": "CVE-2023-9012", "package": "curl",    "version": "8.1.2",   "fixed_in": "8.4.0",
              "severity": "CRITICAL", "title": "HTTP/2 rapid reset vulnerability","description": "Mock vulnerability"},
         ],
-        "scan_time": datetime.utcnow().isoformat(),
+        "scan_time": datetime.now(timezone.utc).isoformat(),
         "source":    "mock (trivy not installed)",
     }

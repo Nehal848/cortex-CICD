@@ -7,7 +7,7 @@ Strategies are chosen by the HealingEngine based on the predicted failure type.
 
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ class BaseStrategy:
             "message":       message,
             "actions_taken": actions,
             "duration_ms":   elapsed_ms,
-            "timestamp":     datetime.utcnow().isoformat(),
+            "timestamp":     datetime.now(timezone.utc).isoformat(),
         }
 
 

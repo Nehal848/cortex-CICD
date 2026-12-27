@@ -384,8 +384,9 @@ def test_token_expiration_and_revocation(anon_client):
     assert res.get_json()["expires_at"] is not None
 
     # Force expiry into the past -> must reject
+    from datetime import timezone
     user = User.query.filter_by(username="token-user").first()
-    user.api_token_expires_at = datetime.utcnow() - timedelta(minutes=5)
+    user.api_token_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=5)
     db.session.commit()
 
     anon_client.post("/logout")

@@ -9,7 +9,7 @@ import os
 import re
 import logging
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +93,6 @@ def scan_directory(root_path: str = ".") -> dict:
         "total_findings":       len(findings),
         "findings":             findings,
         "summary_by_severity":  summary,
-        "scan_time":            datetime.utcnow().isoformat(),
+        "scan_time":            datetime.now(timezone.utc).isoformat(),
         "source":               "cortex-secret-scanner",
     }

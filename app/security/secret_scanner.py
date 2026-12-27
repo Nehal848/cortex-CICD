@@ -31,10 +31,10 @@ _PATTERNS = [
 
 # Files and directories to skip
 _SKIP_DIRS  = {".git", "venv", "__pycache__", ".pytest_cache", "node_modules",
-               ".env", "tee", "ml/models", ".gemini", ".augment"}
+               ".env", "ml/models", ".gemini", ".augment"}
 _SKIP_EXTS  = {".pyc", ".pyo", ".pkl", ".enc", ".png", ".jpg", ".jpeg",
                ".gif", ".ico", ".woff", ".woff2", ".ttf", ".eot", ".map"}
-_SKIP_FILES = {".env"}  # .env intentionally contains credentials
+_SKIP_FILES = {".env", ".enclave_key"}  # intentionally excluded secret files
 
 
 def scan_directory(root_path: str = ".") -> dict:

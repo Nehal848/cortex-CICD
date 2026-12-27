@@ -14,6 +14,15 @@ _scheduler = None
 _engine    = None
 
 
+def init_engine(db, HealingEvent, PipelineRun):
+    """Initialise HealingEngine without starting the background polling loop."""
+    global _engine
+    if _engine is None:
+        from .engine import HealingEngine
+        _engine = HealingEngine(db, HealingEvent, PipelineRun)
+    return _engine
+
+
 def start(app, db, HealingEvent, PipelineRun):
     """
     Start the background healing scheduler.
@@ -24,8 +33,7 @@ def start(app, db, HealingEvent, PipelineRun):
     if _scheduler is not None:
         return  # already running
 
-    from .engine import HealingEngine
-    _engine = HealingEngine(db, HealingEvent, PipelineRun)
+    init_engine(db, HealingEvent, PipelineRun)
 
     def _poll():
         """Poll for failed runs and attempt healing inside the app context."""

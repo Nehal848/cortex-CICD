@@ -4,22 +4,28 @@ Email Notifications
 Sends HTML-formatted emails via SMTP (Gmail, SendGrid, etc.)
 """
 
+import html
 import os
 import logging
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from datetime import datetime
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
 
 def _get_config() -> dict:
+    try:
+        from app.tee import secrets as tee_secrets
+        smtp_pass = tee_secrets.get("SMTP_PASS") or tee_secrets.get("SMTP_PASSWORD", "")
+    except Exception:
+        smtp_pass = os.getenv("SMTP_PASS") or os.getenv("SMTP_PASSWORD", "")
     return {
         "host":  os.getenv("SMTP_HOST", "smtp.gmail.com"),
         "port":  int(os.getenv("SMTP_PORT", "587")),
         "user":  os.getenv("SMTP_USER", ""),
-        "pass":  os.getenv("SMTP_PASS") or os.getenv("SMTP_PASSWORD", ""),
+        "pass":  smtp_pass,
         "to":    os.getenv("ALERT_EMAIL_TO", ""),
     }
 
@@ -102,18 +108,18 @@ def _base(content: str) -> str:
   .rec-list li::before{{content:"→ ";color:#58a6ff}}
   .footer{{margin-top:20px;font-size:11px;color:#484f58;text-align:center}}
 </style></head>
-<body><div class="card">{content}<div class="footer">CortexCICD Self-Healing Platform · {datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")}</div></div></body>
+<body><div class="card">{content}<div class="footer">CortexCICD Self-Healing Platform · {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}</div></div></body>
 </html>"""
 
 
 def _failure_template(run_id, failure_type, recommendations, risk_score):
-    rec_items = "".join(f"<li>{r}</li>" for r in recommendations)
+    rec_items = "".join(f"<li>{html.escape(str(r))}</li>" for r in recommendations)
     color = "critical" if risk_score >= 75 else ("high" if risk_score >= 50 else "good")
     return _base(f"""
     <div class="header">🚨 Pipeline Failure Detected</div>
-    <div class="row"><span class="label">Run ID</span><span class="value">{run_id}</span></div>
-    <div class="row"><span class="label">Failure Type</span><span class="value class-{color}">{failure_type}</span></div>
-    <div class="row"><span class="label">Risk Score</span><span class="value {color}">{risk_score}/100</span></div>
+    <div class="row"><span class="label">Run ID</span><span class="value">{html.escape(str(run_id))}</span></div>
+    <div class="row"><span class="label">Failure Type</span><span class="value {color}">{html.escape(str(failure_type))}</span></div>
+    <div class="row"><span class="label">Risk Score</span><span class="value {color}">{html.escape(str(risk_score))}/100</span></div>
     <div style="margin-top:16px"><div class="label" style="margin-bottom:8px">Recommendations</div>
     <ul class="rec-list">{rec_items}</ul></div>
     """)
@@ -123,8 +129,8 @@ def _healing_template(run_id, strategy, outcome, duration_ms):
     color = "good" if outcome == "Resolved" else "critical"
     return _base(f"""
     <div class="header">{'✅' if outcome == 'Resolved' else '❌'} Healing Report</div>
-    <div class="row"><span class="label">Run ID</span><span class="value">{run_id}</span></div>
-    <div class="row"><span class="label">Strategy</span><span class="value">{strategy}</span></div>
-    <div class="row"><span class="label">Outcome</span><span class="value {color}">{outcome}</span></div>
-    <div class="row"><span class="label">Duration</span><span class="value">{duration_ms} ms</span></div>
+    <div class="row"><span class="label">Run ID</span><span class="value">{html.escape(str(run_id))}</span></div>
+    <div class="row"><span class="label">Strategy</span><span class="value">{html.escape(str(strategy))}</span></div>
+    <div class="row"><span class="label">Outcome</span><span class="value {color}">{html.escape(str(outcome))}</span></div>
+    <div class="row"><span class="label">Duration</span><span class="value">{html.escape(str(duration_ms))} ms</span></div>
     """)

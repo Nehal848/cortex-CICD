@@ -147,10 +147,17 @@ def k8s_restart_pod(pod_name):
         return role_err
     try:
         from app.integrations import k8s_client as k8s
-        ns = request.json.get("namespace", "default") if request.json else "default"
-        return jsonify(k8s.restart_pod(pod_name, ns))
-    except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        from app.validation import sanitize_k8s_identifier
+        raw_ns = request.json.get("namespace", "default") if request.json else "default"
+        safe_pod = sanitize_k8s_identifier(pod_name, "")
+        if not safe_pod:
+            return jsonify({"error": "Invalid pod name."}), 400
+        ns = sanitize_k8s_identifier(raw_ns, "")
+        if not ns:
+            return jsonify({"error": "Invalid namespace."}), 400
+        return jsonify(k8s.restart_pod(safe_pod, ns))
+    except Exception:
+        return jsonify({"error": "Failed to restart pod."}), 500
 
 
 @infra_api_bp.route("/k8s/scale/<deployment_name>", methods=["POST"])

@@ -1,6 +1,15 @@
 name: Docker Build Check
 
 on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "docker/**"
+      - "app/**"
+      - "requirements.txt"
+      - "worker.py"
+      - "wsgi.py"
+      - "entrypoint.py"
   pull_request:
     paths:
       - "docker/**"
@@ -8,6 +17,7 @@ on:
       - "requirements.txt"
       - "worker.py"
       - "wsgi.py"
+      - "entrypoint.py"
   workflow_dispatch:
 
 permissions:

@@ -29,7 +29,11 @@ def send(message: str, title: str = "CortexCICD Alert", color: str = "danger",
     -------
     bool — True if sent successfully
     """
-    webhook_url = os.getenv("SLACK_WEBHOOK_URL", "")
+    try:
+        from app.tee import secrets as tee_secrets
+        webhook_url = tee_secrets.get("SLACK_WEBHOOK_URL", "")
+    except Exception:
+        webhook_url = os.getenv("SLACK_WEBHOOK_URL", "")
     if not webhook_url:
         logger.debug("[Slack] SLACK_WEBHOOK_URL not set — notification skipped.")
         return False

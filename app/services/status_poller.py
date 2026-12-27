@@ -123,19 +123,12 @@ def _resolve_run(run):
         run.duration_secs = max(1, duration_ms // 1000)
         logger.info("[StatusPoller] %s → Failed (build #%s, result=%s).",
                     run.run_id, build_number, jenkins_result)
-
-        # Kick off self-healing automatically
-        try:
-            healing_scheduler.trigger_now(run.run_id)
-        except Exception as exc:
-            logger.warning("[StatusPoller] Could not trigger healing for %s: %s",
-                           run.run_id, exc)
     else:
         # UNKNOWN / null — Jenkins may not have started the build yet
         logger.debug("[StatusPoller] %s result=%s — waiting.", run.run_id, jenkins_result)
         return
 
-    # Persist the status change
+    # Persist the status change before triggering healing so workers/engine see Failed state
     _db.session.add(run)
     _db.session.commit()
 
@@ -149,3 +142,11 @@ def _resolve_run(run):
         })
     except Exception:
         pass
+
+    # Kick off self-healing automatically after DB commit
+    if run.status == "Failed":
+        try:
+            healing_scheduler.trigger_now(run.run_id)
+        except Exception as exc:
+            logger.warning("[StatusPoller] Could not trigger healing for %s: %s",
+                           run.run_id, exc)

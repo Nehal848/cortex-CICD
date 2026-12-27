@@ -56,7 +56,7 @@ pipeline {
         failure {
             // Cortex intercepts the failure and extracts logs
             cortexReportFailure(
-                webhook: 'http://cortex-api.cortex-system.svc.cluster.local/api/pipeline/run',
+                webhook: 'http://cortex-api.cortex-system.svc.cluster.local/webhooks/jenkins',
                 extractLogs: true,
                 autoHeal: true
             )

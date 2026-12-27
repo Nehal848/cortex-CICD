@@ -10,10 +10,11 @@ Reports:
   - Healing Report: healing timeline, strategy used, outcome
 """
 
+import html
 import io
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -157,11 +158,11 @@ def _ai_pdf(run_id: str, prediction: dict, rca: dict) -> bytes:
     title_style = ParagraphStyle("title", parent=styles["Title"],
                                  textColor=colors.HexColor("#58a6ff"), fontSize=20)
     sub_style   = ParagraphStyle("sub", parent=styles["Normal"], textColor=colors.grey, fontSize=10)
-    body_style  = ParagraphStyle("body", parent=styles["Normal"], fontSize=10, leading=14,
-                                 textColor=colors.HexColor("#c9d1d9"))
+    body_style  = ParagraphStyle("body",  parent=styles["Normal"], fontSize=10, leading=14,
+                                 textColor=colors.HexColor("#1f2328"))
 
-    story.append(Paragraph(f"AI Prediction Report — {run_id}", title_style))
-    story.append(Paragraph(f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')}", sub_style))
+    story.append(Paragraph(f"AI Prediction Report — {html.escape(str(run_id))}", title_style))
+    story.append(Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}", sub_style))
     story.append(Spacer(1, 0.5*cm))
 
     # Prediction block
@@ -177,13 +178,13 @@ def _ai_pdf(run_id: str, prediction: dict, rca: dict) -> bytes:
 
     # Root cause block
     story.append(Paragraph("Root Cause Analysis", ParagraphStyle("h2", parent=styles["Heading2"],
-                            textColor=colors.HexColor("#58a6ff"), fontSize=14)))
+                            textColor=colors.HexColor("#1f6feb"), fontSize=14)))
     story.append(Spacer(1, 0.3*cm))
-    story.append(Paragraph(f"<b>Root Cause:</b> {rca.get('root_cause', 'N/A')}", body_style))
+    story.append(Paragraph(f"<b>Root Cause:</b> {html.escape(str(rca.get('root_cause', 'N/A')))}", body_style))
     story.append(Spacer(1, 0.3*cm))
 
     for i, rec in enumerate(rca.get("recommendations", []), 1):
-        story.append(Paragraph(f"{i}. {rec}", body_style))
+        story.append(Paragraph(f"{i}. {html.escape(str(rec))}", body_style))
 
     doc.build(story)
     return buf.getvalue()

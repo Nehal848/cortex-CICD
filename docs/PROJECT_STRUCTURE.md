@@ -45,8 +45,8 @@ cortex-CICD/
 │   │   ├── config.yml                      # GitHub issue template configuration
 │   │   └── feature_request.yml             # Structured feature request form
 │   ├── workflows/
-│   │   ├── ci.yml                          # Continuous integration (lint, test, coverage)
-│   │   ├── docker-build.yml                # Docker build & security scan workflow
+│   │   ├── ci.yml                          # Continuous integration (tests, coverage, WSGI smoke check)
+│   │   ├── docker-build.yml                # Docker image build validation workflow
 │   │   └── publish.yml                     # Package/container release & publish pipeline
 │   ├── PULL_REQUEST_TEMPLATE.md            # Standard PR checklist and template
 │   └── SECURITY.md                         # Security vulnerability reporting policy
@@ -74,11 +74,11 @@ cortex-CICD/
 │   │   ├── auth.py                         # Authentication & session controllers (/login, /logout)
 │   │   ├── dashboard.py                    # HTML dashboard view routes
 │   │   ├── health.py                       # Health probe endpoints (/healthz, /livez, /readyz)
-│   │   ├── infra_api.py                    # Infrastructure telemetry endpoints (/api/infra/*)
-│   │   ├── pipeline_api.py                 # Pipeline run management APIs (/api/pipelines/*)
-│   │   ├── security_api.py                 # Security scanning, SBOM, and TEE attestation APIs
-│   │   ├── settings_api.py                 # System configuration APIs (/api/settings)
-│   │   ├── sse_api.py                      # Server-Sent Events stream endpoint (/api/events)
+│   │   ├── infra_api.py                    # Infrastructure endpoints (/api/docker/*, /api/k8s/*, /api/jenkins/*, /api/prometheus/*)
+│   │   ├── pipeline_api.py                 # Pipeline & ML APIs (/api/pipeline/run, /api/stats, /api/predict/*, /api/heal/*)
+│   │   ├── security_api.py                 # Security scanning, SBOM, Cosign, and TEE attestation APIs
+│   │   ├── settings_api.py                 # System configuration & user/token APIs (/api/settings, /api/auth/token, /api/users)
+│   │   ├── sse_api.py                      # Server-Sent Events stream (/api/stream) & report downloads (/api/reports/*)
 │   │   └── webhooks.py                     # Inbound CI/CD webhook listeners (/webhooks/*)
 │   ├── security/                           # DevSecOps security toolchain
 │   │   ├── __init__.py                     # Package init
@@ -94,7 +94,7 @@ cortex-CICD/
 │   │   ├── notification_service.py         # Notification routing and escalation policies
 │   │   ├── pipeline_service.py             # Jenkins sync, build triggers, and log persistence
 │   │   ├── prediction_service.py           # ML failure probability calculation & feature gathering
-│   │   ├── report_service.py               # PDF/CSV/JSON compliance report generator
+│   │   ├── report_service.py               # PDF/JSON compliance report generator
 │   │   └── status_poller.py                # Periodic Jenkins build status synchronization
 │   ├── static/                             # Frontend assets
 │   │   ├── css/

@@ -29,7 +29,11 @@ def _get_client():
 
     url = (db_url or os.getenv("JENKINS_URL", "")).strip()
     user = os.getenv("JENKINS_USER", "")
-    token = os.getenv("JENKINS_TOKEN", "")
+    try:
+        from app.tee import secrets as tee_secrets
+        token = tee_secrets.get("JENKINS_TOKEN", "")
+    except Exception:
+        token = os.getenv("JENKINS_TOKEN", "")
 
     if _jenkins_instance is not None and _jenkins_url_cached == url:
         return _jenkins_instance

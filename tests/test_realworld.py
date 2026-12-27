@@ -423,6 +423,7 @@ def test_login_brute_force_lockout_and_csrf_protection(anon_client, app):
         with anon_client.session_transaction() as sess:
             sess["logged_in"] = True
             sess["username"] = "csrf-admin"
+            sess["role"] = "admin"
             sess["csrf_token"] = "csrf-test-token-value"
 
         # Cookie auth mutating call without CSRF token -> 403

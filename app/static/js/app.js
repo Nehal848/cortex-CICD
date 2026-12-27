@@ -390,7 +390,7 @@ function appendTerminalLine(text, className = "") {
 
   const line = document.createElement("div");
   line.className = `terminal-line ${className}`;
-  line.innerHTML = text;
+  line.textContent = String(text ?? "");
   terminalBody.appendChild(line);
 
   // Auto-scroll to bottom
@@ -989,7 +989,7 @@ function initPipelineActions() {
     line.className = `console-log-line ${lowercaseLevel}-line`;
     line.setAttribute("data-level", level);
     
-    line.innerHTML = `<span class="log-timestamp">${timestamp}</span> <span class="log-badge-inline ${lowercaseLevel}">${level}</span> ${text}`;
+    line.innerHTML = `<span class="log-timestamp">${escapeHtml(timestamp)}</span> <span class="log-badge-inline ${escapeHtml(lowercaseLevel)}">${escapeHtml(level)}</span> ${escapeHtml(text)}`;
     logScreen.appendChild(line);
     logScreen.scrollTop = logScreen.scrollHeight;
   }
@@ -1139,11 +1139,27 @@ function initPipelineActions() {
       const response = await fetch("/api/pipeline/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ repo: "cortex-frontend", branch: "main", triggered_by: "UI Manual Run" })
+        body: JSON.stringify({ job_name: "CortexCICD/Self-Healing-CI-CD", branch: "main" })
       });
       const result = await response.json();
-      
-      appendPipelineLog(`Started pipeline execution: ${result.run_id}`, "INFO");
+      if (!response.ok) {
+        const errMsg = (result.errors && result.errors.join(", ")) || result.error || `HTTP ${response.status}`;
+        appendPipelineLog(`Pipeline trigger failed: ${escapeHtml(errMsg)}`, "ERROR");
+        showFlashNotification(`Failed to trigger pipeline: ${errMsg}`, "var(--red-failed)");
+        runBtn.disabled = false;
+        runBtn.style.opacity = "1";
+        return;
+      }
+
+      const runId = (result.run && result.run.id) || result.run_id || "UNKNOWN";
+      runBtn.dataset.lastRunId = runId;
+      if (retryBtn) {
+        retryBtn.disabled = false;
+        retryBtn.style.opacity = "1";
+        retryBtn.dataset.runId = runId;
+      }
+      if (rollbackBtn) rollbackBtn.disabled = false;
+      appendPipelineLog(`Started pipeline execution: ${escapeHtml(runId)}`, "INFO");
       
       // Simulate progress visually while backend does the work
       // Queued
@@ -1217,12 +1233,34 @@ function initPipelineActions() {
   });
 
   // 2. RETRY FAILED BUILD
-  retryBtn.addEventListener("click", () => {
-    retryBtn.disabled = true;
-    retryBtn.style.opacity = "0.5";
-    showFlashNotification("Retrying failed build #256...", "var(--gold-gauge)");
-    simulateSelfHealing();
-  });
+  if (retryBtn) {
+    retryBtn.addEventListener("click", async () => {
+      retryBtn.disabled = true;
+      retryBtn.style.opacity = "0.5";
+      const runId = retryBtn.dataset.runId || (runBtn && runBtn.dataset.lastRunId) || "RUN-4816";
+      showFlashNotification(`Triggering healing cycle for ${runId}...`, "var(--gold-gauge)");
+      try {
+        const res = await fetch(`/api/heal/${encodeURIComponent(runId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          appendPipelineLog(`Healing failed for ${escapeHtml(runId)}: ${escapeHtml(data.error || data.message || res.status)}`, "ERROR");
+          showFlashNotification(`Healing failed: ${data.error || data.message || res.status}`, "var(--red-failed)");
+        } else {
+          appendPipelineLog(`Healing triggered for ${escapeHtml(runId)}: ${escapeHtml(data.outcome || data.message || "OK")}`, "SUCCESS");
+          showFlashNotification(`Healing ${data.outcome || "completed"} for ${runId}`, "var(--green-healthy)");
+        }
+      } catch (_err) {
+        appendPipelineLog(`Network error triggering healing for ${escapeHtml(runId)}`, "ERROR");
+      } finally {
+        retryBtn.disabled = false;
+        retryBtn.style.opacity = "1";
+      }
+    });
+  }
 
   // 3. ROLLBACK DEPLOYMENT
   rollbackBtn.addEventListener("click", () => {
@@ -1620,7 +1658,7 @@ function initGlobalButtonActions() {
       showInteractiveModal(`Incident Management: ${title}`, `
         <div style="display: flex; flex-direction: column; gap: 1rem; color: var(--text-white);">
           <div style="padding: 1rem; background: rgba(0,0,0,0.35); border-radius: 8px; border-left: 4px solid var(--gold-gauge);">
-            <p style="margin: 0; font-size: 0.9rem; color: var(--text-gold-light);">${desc}</p>
+            <p style="margin: 0; font-size: 0.9rem; color: var(--text-gold-light);">${escapeHtml(desc)}</p>
           </div>
           <p style="font-size: 0.85rem; color: var(--text-secondary);">Select mitigation routine for this telemetry alert:</p>
         </div>
@@ -1655,37 +1693,48 @@ function showInteractiveModal(titleText, bodyHtml, buttonsArray = []) {
   const box = document.createElement("div");
   box.className = "interactive-modal-box";
 
-  let buttonsHtml = "";
+  const header = document.createElement("div");
+  header.className = "modal-header";
+  const titleEl = document.createElement("div");
+  titleEl.className = "modal-title";
+  titleEl.innerHTML = `<i class="fa-solid fa-layer-group" style="color: var(--teal-graph);"></i> `;
+  titleEl.appendChild(document.createTextNode(String(titleText ?? "")));
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "modal-close-btn";
+  closeBtn.innerHTML = `<i class="fa-solid fa-xmark"></i>`;
+  header.appendChild(titleEl);
+  header.appendChild(closeBtn);
+
+  const body = document.createElement("div");
+  body.className = "modal-body";
+  body.innerHTML = bodyHtml;
+
+  const footer = document.createElement("div");
+  footer.className = "modal-footer";
   buttonsArray.forEach((btn, index) => {
-    buttonsHtml += `<button class="btn" style="background: ${btn.color}; color: #110e0c; font-weight: 600; padding: 0.5rem 1.25rem; border: none; border-radius: 6px;" id="modal-btn-${index}">${btn.text}</button>`;
-  });
-
-  box.innerHTML = `
-    <div class="modal-header">
-      <div class="modal-title"><i class="fa-solid fa-layer-group" style="color: var(--teal-graph);"></i> ${titleText}</div>
-      <button class="modal-close-btn"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="modal-body">${bodyHtml}</div>
-    <div class="modal-footer">${buttonsHtml}</div>
-  `;
-
-  overlay.appendChild(box);
-  document.body.appendChild(overlay);
-
-  const closeBtn = box.querySelector(".modal-close-btn");
-  closeBtn.addEventListener("click", () => overlay.remove());
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) overlay.remove();
-  });
-
-  buttonsArray.forEach((btn, index) => {
-    const el = box.querySelector(`#modal-btn-${index}`);
-    if (el && btn.action) {
+    const el = document.createElement("button");
+    el.className = "btn";
+    el.id = `modal-btn-${index}`;
+    el.style.cssText = `background: ${escapeHtml(btn.color)}; color: #110e0c; font-weight: 600; padding: 0.5rem 1.25rem; border: none; border-radius: 6px;`;
+    el.textContent = String(btn.text ?? "");
+    if (btn.action) {
       el.addEventListener("click", () => {
         btn.action();
         overlay.remove();
       });
     }
+    footer.appendChild(el);
+  });
+
+  box.appendChild(header);
+  box.appendChild(body);
+  box.appendChild(footer);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+
+  closeBtn.addEventListener("click", () => overlay.remove());
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) overlay.remove();
   });
 }
 

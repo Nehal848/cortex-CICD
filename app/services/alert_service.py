@@ -61,8 +61,9 @@ def _emit(event_type: str, alert):
 
 def _get_alert(alert_id: int):
     """Fetch alert by id; returns (alert, None) or (None, error_dict)."""
+    from app.db import db
     from app.models import Alert
-    alert = Alert.query.get(alert_id)
+    alert = db.session.get(Alert, alert_id)
     if not alert:
         return None, ({"error": f"Alert {alert_id} not found"}, 404)
     return alert, None

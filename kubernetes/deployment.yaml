@@ -37,7 +37,7 @@ spec:
             cpu: "250m"
         livenessProbe:
           httpGet:
-            path: /livez
+            path: /healthz
             port: 5000
           initialDelaySeconds: 15
           periodSeconds: 20
@@ -73,7 +73,8 @@ metadata:
   labels:
     app: cortex-worker
 spec:
-  replicas: 3
+  # Single replica until distributed leader election is added for polling loops
+  replicas: 1
   selector:
     matchLabels:
       app: cortex-worker

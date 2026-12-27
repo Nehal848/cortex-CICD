@@ -14,6 +14,6 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
 
   nginx:
+    # Mount TLS certs and add a 443 server block in nginx.conf before enabling 443 in production.
     ports:
       - "80:80"
-      - "443:443"

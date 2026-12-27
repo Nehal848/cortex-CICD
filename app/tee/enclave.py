@@ -87,13 +87,10 @@ def seal_data(plaintext: bytes) -> bytes:
         aesgcm = AESGCM(_key())
         ct = aesgcm.encrypt(nonce, plaintext, b"cortex-tee-v1")
         return nonce + ct          # nonce(12) + tag+ct
-    except ImportError:
-        # Fallback: XOR with key (for demo only, not secure)
-        logger.warning("[TEE] cryptography library not installed — using weak XOR fallback.")
-        nonce = os.urandom(12)
-        key_cycle = (_key() * ((len(plaintext) // 32) + 1))[:len(plaintext)]
-        ct = bytes(a ^ b for a, b in zip(plaintext, key_cycle))
-        return nonce + ct
+    except ImportError as exc:
+        raise RuntimeError(
+            "cryptography library is required for TEE seal_data(); refusing insecure fallback."
+        ) from exc
 
 
 def unseal_data(sealed: bytes) -> bytes:
@@ -104,11 +101,10 @@ def unseal_data(sealed: bytes) -> bytes:
         ct    = sealed[12:]
         aesgcm = AESGCM(_key())
         return aesgcm.decrypt(nonce, ct, b"cortex-tee-v1")
-    except ImportError:
-        nonce = sealed[:12]
-        ct    = sealed[12:]
-        key_cycle = (_key() * ((len(ct) // 32) + 1))[:len(ct)]
-        return bytes(a ^ b for a, b in zip(ct, key_cycle))
+    except ImportError as exc:
+        raise RuntimeError(
+            "cryptography library is required for TEE unseal_data(); refusing insecure fallback."
+        ) from exc
 
 
 # ── Enclave status ─────────────────────────────────────────────────
@@ -120,6 +116,6 @@ def get_status() -> dict:
         "mode":         os.getenv("TEE_MODE", "simulated"),
         "mrenclave":    get_mrenclave()[:16] + "…",   # truncate for display
         "mrsigner":     get_mrsigner()[:16] + "…",
-        "key_loaded":   _KEY_FILE.exists(),
+        "key_loaded":   bool(os.getenv("CORTEX_ENCLAVE_MASTER_KEY", "").strip()) or _KEY_FILE.exists(),
         "api_version":  "1.0.0",
     }

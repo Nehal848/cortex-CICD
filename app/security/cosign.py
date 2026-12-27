@@ -114,7 +114,19 @@ def verify_image_signature(image_name: str = "cortex-api:latest", public_key: st
                 "error": "Cosign verification failed unexpectedly.",
             }
 
-    return _mock_cosign_verify(image_name)
+    if os.getenv("COSIGN_ALLOW_MOCK", "false").lower() in ("true", "1"):
+        return _mock_cosign_verify(image_name)
+
+    logger.warning("[Cosign] CLI not available and COSIGN_ALLOW_MOCK is not enabled — failing closed for %s.", image_name)
+    return {
+        "image": image_name,
+        "verified": False,
+        "source": "cosign-unavailable",
+        "status": "FAILED",
+        "verified_at": datetime.now(timezone.utc).isoformat(),
+        "signatures_found": 0,
+        "error": "Cosign CLI is not installed; signature verification failed closed.",
+    }
 
 
 def _mock_cosign_verify(image_name: str) -> dict:

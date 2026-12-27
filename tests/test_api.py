@@ -71,8 +71,17 @@ def test_api_security_sbom(client):
     assert "packages" in data
     assert data["image"] == "cortex-api:v2.4.1"
 
-def test_api_security_cosign_verify(client):
-    """Verify Cosign verification endpoint."""
+def test_api_security_cosign_verify(client, monkeypatch):
+    """Verify Cosign verification endpoint fails closed without CLI and supports explicit mock opt-in."""
+    from app.security import cosign
+    monkeypatch.setattr(cosign, "_cosign_available", lambda: False)
+    monkeypatch.delenv("COSIGN_ALLOW_MOCK", raising=False)
+    closed = client.post("/api/security/cosign/verify", json={"image": "cortex-api:v2.4.1"})
+    assert closed.status_code == 200
+    assert closed.get_json()["verified"] is False
+    assert closed.get_json()["status"] == "FAILED"
+
+    monkeypatch.setenv("COSIGN_ALLOW_MOCK", "true")
     response = client.post("/api/security/cosign/verify", json={"image": "cortex-api:v2.4.1"})
     assert response.status_code == 200
     data = response.get_json()

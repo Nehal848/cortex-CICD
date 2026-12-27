@@ -91,7 +91,7 @@ def create_app(test_config: dict | None = None, enable_background: bool = True):
             pass
 
     if not test_config:
-        Config.validate_production_security()
+        Config.validate_production_security(app.config)
 
     # Use SECRET_KEY from env, fall back to random
     app.secret_key = app.config.get("SECRET_KEY", os.urandom(24).hex())
@@ -261,6 +261,13 @@ def create_app(test_config: dict | None = None, enable_background: bool = True):
             status_poller.start(app, db)
         except Exception as exc:
             app.logger.warning("[StatusPoller] Start failed: %s", exc)
+    else:
+        # Ensure manual/webhook healing triggers still have an initialized engine
+        try:
+            from .healing import scheduler
+            scheduler.init_engine(db, HealingEvent, PipelineRun)
+        except Exception as exc:
+            app.logger.warning("[Healing] Engine init failed: %s", exc)
 
     # ── Train ML model in the background (non-blocking) ───────────
     try:
@@ -497,9 +504,3 @@ def _seed_if_empty():
         print("[Cortex] Database seeded with sample data.")
     except IntegrityError:
         db.session.rollback()
-
-
-# Entry point ──────────────────────────────────────────────────────
-if __name__ == "__main__":
-    app = create_app()
-    app.run(host="0.0.0.0", port=5000, debug=True)

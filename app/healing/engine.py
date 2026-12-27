@@ -66,7 +66,7 @@ class HealingEngine:
             prediction = predict_failure_risk(
                 repo=run.repo,
                 branch=run.branch,
-                files_changed=context.get("files_changed", 10),
+                files_changed=context.get("files_changed", getattr(run, "files_changed", None) or 10),
                 duration_secs=run.duration_secs,
                 consecutive_failures=consec,
             )
@@ -127,6 +127,7 @@ class HealingEngine:
             self.db.session.commit()
             logger.info("[HealingEngine] Healing event recorded: %s → %s", run_id, outcome)
         except Exception as exc:
+            self.db.session.rollback()
             logger.error("[HealingEngine] DB write error: %s", exc)
 
         result["run_id"]       = run_id
@@ -155,9 +156,15 @@ class HealingEngine:
     def get_pending_failures(self) -> list:
         """Return all pipeline runs with status 'Failed' that have no healing event."""
         try:
-            healed_run_ids = {e.run_id for e in self.HealingEvent.query.all()}
-            failed_runs = self.PipelineRun.query.filter_by(status="Failed").all()
-            return [r for r in failed_runs if r.run_id not in healed_run_ids]
+            subq = self.db.session.query(self.HealingEvent.run_id).subquery()
+            return (
+                self.PipelineRun.query
+                .filter(
+                    self.PipelineRun.status == "Failed",
+                    ~self.PipelineRun.run_id.in_(self.db.session.query(subq)),
+                )
+                .all()
+            )
         except Exception as exc:
             logger.error("[HealingEngine] get_pending_failures error: %s", exc)
             return []

@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from app.auth_guard import _auth, check_role
 
@@ -43,12 +43,12 @@ def alert_acknowledge(alert_id):
     if role_err:
         return role_err
     try:
-        user = (request.json or {}).get("user", "admin")
+        user = getattr(g, "api_user", None) or "admin"
         from app.services.alert_service import acknowledge_alert
         result, status = acknowledge_alert(alert_id, user)
         return jsonify(result), status
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "Failed to acknowledge alert."}), 500
 
 
 @alerts_api_bp.route("/alerts/<int:alert_id>/resolve", methods=["POST"])
@@ -61,12 +61,12 @@ def alert_resolve(alert_id):
     if role_err:
         return role_err
     try:
-        user = (request.json or {}).get("user", "admin")
+        user = getattr(g, "api_user", None) or "admin"
         from app.services.alert_service import resolve_alert
         result, status = resolve_alert(alert_id, user)
         return jsonify(result), status
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        return jsonify({"error": "Failed to resolve alert."}), 500
 
 
 @alerts_api_bp.route("/alerts/<int:alert_id>/silence", methods=["POST"])

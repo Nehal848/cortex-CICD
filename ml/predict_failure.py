@@ -147,19 +147,8 @@ def _train() -> bool:
         import numpy as np
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
         from sklearn.model_selection import train_test_split
-        import requests
 
         logger.info("[ML] Training failure prediction model…")
-
-        # Try to fetch real Jenkins data first
-        jenkins_url = os.getenv("JENKINS_URL", "")
-        jenkins_user = os.getenv("JENKINS_USER", "")
-        jenkins_token = os.getenv("JENKINS_TOKEN", "")
-        real_data_used = False
-        
-        # We will keep the synthetic generation as a fallback if Jenkins has no data
-        np.random.seed(42)
-        n = 2000
 
         # Generate synthetic training data from domain knowledge
         np.random.seed(42)
@@ -216,12 +205,22 @@ def _train() -> bool:
         type_model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
         type_model.fit(X_train, yt_train)
 
-        # Log cross-validation accuracy for the type classifier
+        # Log cross-validation accuracy for the failure-type classifier (not continuous risk score)
         try:
             from sklearn.model_selection import cross_val_score
-            clf = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
-            cv = cross_val_score(clf, X, y_risk, cv=min(5, len(y_risk) // 10 or 2), scoring="accuracy")
-            logger.info("[ML] Risk model CV accuracy: %.3f +/- %.3f", cv.mean(), cv.std())
+            counts = np.bincount(y_type)
+            min_class = int(counts[counts > 0].min()) if counts.size else 0
+            if min_class >= 2:
+                cv_splits = min(5, min_class)
+                clf = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
+                cv = cross_val_score(clf, X, y_type, cv=cv_splits, scoring="accuracy")
+                mean_acc = float(cv.mean())
+                logger.info("[ML] Failure-type model CV accuracy: %.3f +/- %.3f", mean_acc, cv.std())
+                try:
+                    from app.observability import set_ml_accuracy
+                    set_ml_accuracy(mean_acc)
+                except Exception:
+                    pass
         except Exception as exc:
             logger.warning("[ML] CV scoring failed: %s", exc)
 
@@ -247,11 +246,11 @@ def retrain_from_database(min_samples: int = 5) -> dict:
     Falls back gracefully if database samples are below min_samples.
     """
     try:
-        from app.models import PipelineRun
+        from app.models import HealingEvent, PipelineRun
         import numpy as np
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
-        runs = PipelineRun.query.order_by(PipelineRun.created_at.desc()).all()
+        runs = PipelineRun.query.order_by(PipelineRun.created_at.asc()).all()
         if len(runs) < min_samples:
             return {
                 "retrained": False,
@@ -259,9 +258,16 @@ def retrain_from_database(min_samples: int = 5) -> dict:
                 "total_records": len(runs)
             }
 
+        healing_by_run = {
+            e.run_id: e.failure_type
+            for e in HealingEvent.query.order_by(HealingEvent.created_at.asc()).all()
+        }
+        ft_to_idx = {ft: idx for idx, ft in enumerate(FAILURE_TYPES)}
+
         X_rows = []
         y_risks = []
         y_types = []
+        streaks: dict[tuple[str, str], int] = {}
 
         for r in runs:
             b_main = 1 if r.branch in ("main", "master") else 0
@@ -269,20 +275,25 @@ def retrain_from_database(min_samples: int = 5) -> dict:
             hour = created.hour if created else 12
             dow = created.weekday() if created else 0
             dur = r.duration_secs or 60
-            streak = 1 if r.status == "Failed" else 0
+            key = (r.repo or "", r.branch or "")
+            streak = streaks.get(key, 0)  # prior consecutive failures only (no target leakage)
             fc = getattr(r, "files_changed", None) or 10
 
             X_rows.append([b_main, fc, hour, dow, dur, streak])
 
+            actual_ft = healing_by_run.get(r.run_id)
             if r.status == "Failed":
                 risk = max(75, r.risk_score or 80)
-                ft_idx = 1
+                ft_idx = ft_to_idx.get(actual_ft, 1)
+                streaks[key] = streak + 1
             elif r.status == "Healed":
                 risk = max(60, r.risk_score or 65)
-                ft_idx = 2
+                ft_idx = ft_to_idx.get(actual_ft, 2)
+                streaks[key] = streak + 1
             else:
                 risk = min(25, r.risk_score or 10)
                 ft_idx = 0
+                streaks[key] = 0
 
             y_risks.append(risk)
             y_types.append(ft_idx)
@@ -332,10 +343,10 @@ def predict_failure_risk(
         {risk_score, failure_type, confidence, features}
     """
     import datetime as dt
-    now = dt.datetime.utcnow()
+    now = dt.datetime.now(dt.timezone.utc)
     hour   = triggered_at_hour if triggered_at_hour is not None else now.hour
     dow    = day_of_week if day_of_week is not None else now.weekday()
-    b_main = 1 if ("main" in branch or "master" in branch) else 0
+    b_main = 1 if branch in ("main", "master") else 0
 
     features = [b_main, files_changed, hour, dow, duration_secs, consecutive_failures]
 

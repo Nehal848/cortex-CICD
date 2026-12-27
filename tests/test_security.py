@@ -30,7 +30,7 @@ def test_secret_scanner_returns_list():
     # logic should ensure a valid list is returned.
     if len(res["findings"]) > 0:
         assert "file" in res["findings"][0]
-        assert "rule" in res["findings"][0]
+        assert "type" in res["findings"][0]
 
 
 def test_secret_scanner_ignores_git():
@@ -95,8 +95,21 @@ def test_generate_sbom_fallback():
     assert any(pkg["name"] == "flask" for pkg in res["packages"])
 
 
-def test_verify_cosign_signature_fallback():
+def test_verify_cosign_signature_fails_closed_without_cli(monkeypatch):
     from app.security import cosign
+    monkeypatch.setattr(cosign, "_cosign_available", lambda: False)
+    monkeypatch.delenv("COSIGN_ALLOW_MOCK", raising=False)
+    res = cosign.verify_image_signature("cortex-api:v2.4.1")
+    assert res["image"] == "cortex-api:v2.4.1"
+    assert res["verified"] is False
+    assert res["status"] == "FAILED"
+    assert res["signatures_found"] == 0
+
+
+def test_verify_cosign_signature_fallback_when_mock_enabled(monkeypatch):
+    from app.security import cosign
+    monkeypatch.setattr(cosign, "_cosign_available", lambda: False)
+    monkeypatch.setenv("COSIGN_ALLOW_MOCK", "true")
     res = cosign.verify_image_signature("cortex-api:v2.4.1")
     assert res["image"] == "cortex-api:v2.4.1"
     assert res["verified"] is True

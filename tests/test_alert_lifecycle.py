@@ -29,13 +29,13 @@ def test_acknowledge_alert_sets_fields(client):
     db.session.add(a)
     db.session.commit()
 
-    r = client.post(f"/api/alerts/{a.id}/acknowledge", json={"user": "test_user"})
+    r = client.post(f"/api/alerts/{a.id}/acknowledge", json={"user": "spoofed_user"})
     assert r.status_code == 200
     
-    # Check DB
+    # Check DB — uses authenticated session user, ignoring client-supplied user field
     db.session.refresh(a)
     assert a.status == "Acknowledged"
-    assert a.acknowledged_by == "test_user"
+    assert a.acknowledged_by == "admin"
     assert a.acknowledged_at is not None
 
 
@@ -53,12 +53,12 @@ def test_resolve_alert_transitions_correctly(client):
     db.session.add(a)
     db.session.commit()
 
-    r = client.post(f"/api/alerts/{a.id}/resolve", json={"user": "admin2"})
+    r = client.post(f"/api/alerts/{a.id}/resolve", json={"user": "spoofed_admin"})
     assert r.status_code == 200
     
     db.session.refresh(a)
     assert a.status == "Resolved"
-    assert a.resolved_by == "admin2"
+    assert a.resolved_by == "admin"
     assert a.resolved_at is not None
 
 

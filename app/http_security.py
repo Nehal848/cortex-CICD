@@ -99,9 +99,27 @@ def validate_csrf_token(presented: str | None = None) -> bool:
     return bool(token) and hmac.compare_digest(token, expected)
 
 
+_MAX_TRACKED_KEYS = 5000
+
+
 def _prune(timestamps: list[float], now: float) -> list[float]:
     cutoff = now - _LOGIN_WINDOW_SECS
     return [ts for ts in timestamps if ts > cutoff]
+
+
+def _evict_expired_keys(now: float) -> None:
+    """Drop stale keys to keep in-memory rate limiter bounded."""
+    if len(_failed_logins) < _MAX_TRACKED_KEYS:
+        return
+    cutoff = now - _LOGIN_WINDOW_SECS
+    stale = [k for k, vals in _failed_logins.items() if not vals or vals[-1] <= cutoff]
+    for k in stale:
+        _failed_logins.pop(k, None)
+    if len(_failed_logins) >= _MAX_TRACKED_KEYS:
+        # Still full — drop oldest half by last timestamp
+        ordered = sorted(_failed_logins.items(), key=lambda kv: kv[1][-1] if kv[1] else 0.0)
+        for k, _ in ordered[: len(ordered) // 2]:
+            _failed_logins.pop(k, None)
 
 
 def is_login_rate_limited(client_ip: str, username: str) -> bool:
@@ -147,6 +165,7 @@ def record_login_failure(client_ip: str, username: str) -> None:
 
     now = time.monotonic()
     with _login_lock:
+        _evict_expired_keys(now)
         _failed_logins[f"ip:{client_ip}"].append(now)
         _failed_logins[f"pair:{client_ip}:{username.lower()}"].append(now)
 

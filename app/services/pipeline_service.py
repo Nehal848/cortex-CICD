@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 import uuid
@@ -6,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db import db
 from app.models import PipelineRun, Deployment, HealingEvent, Alert
 
+logger = logging.getLogger(__name__)
 _run_id_lock = threading.Lock()
 
 

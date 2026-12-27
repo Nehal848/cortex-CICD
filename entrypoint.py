@@ -28,11 +28,13 @@ def _ensure_model() -> None:
     try:
         # ml/predict_failure.py exposes a module-level train helper
         sys.path.insert(0, os.path.dirname(__file__))
-        from ml.predict_failure import FailurePredictor  # type: ignore
+        from ml.predict_failure import _load_or_train  # type: ignore
 
-        predictor = FailurePredictor()
-        predictor._train()
-        log.info("ML model trained and saved to %s", MODEL_PATH)
+        trained = _load_or_train()
+        if trained:
+            log.info("ML model ready at %s", MODEL_PATH)
+        else:
+            log.warning("ML model training returned False — heuristic fallback active.")
     except Exception as exc:  # pragma: no cover
         log.warning("Could not pre-train model (non-fatal): %s", exc)
         log.warning("The app will start but /api/predict may return mock results.")

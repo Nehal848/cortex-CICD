@@ -69,10 +69,16 @@ def api_ml_retrain():
         return role_err
     try:
         from ml.predict_failure import retrain_from_database
-        min_samples = int((request.json or {}).get("min_samples", 5))
+        raw_min = (request.json or {}).get("min_samples", 5)
+        try:
+            min_samples = int(raw_min)
+        except (TypeError, ValueError):
+            return jsonify({"error": "'min_samples' must be an integer."}), 400
+        if not (1 <= min_samples <= 10000):
+            return jsonify({"error": "'min_samples' must be between 1 and 10000."}), 400
         return jsonify(retrain_from_database(min_samples=min_samples))
-    except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+    except Exception:
+        return jsonify({"error": "Model retraining failed."}), 500
 
 
 @pipeline_api_bp.route("/analyze", methods=["POST"])

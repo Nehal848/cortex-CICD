@@ -18,9 +18,14 @@ reports/generated/*.json
 ml/models/*.pkl
 ml/models/*.pkl.sig
 
+# TEE runtime key & sealed store
+tee/secrets.enc
+app/tee/.enclave_key
+
 # Hidden tool directories
 .*
 !.gitignore
 !.github/
 !.gitattributes
 !.env.example
+!.dockerignore

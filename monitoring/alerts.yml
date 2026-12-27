@@ -3,7 +3,7 @@ groups:
     interval: 30s
     rules:
       - alert: CortexHighErrorRate
-        expr: rate(flask_http_request_total{status=~"5.."}[5m]) > 0.05
+        expr: (sum(rate(flask_http_request_total{status=~"5.."}[5m])) / clamp_min(sum(rate(flask_http_request_total[5m])), 0.001)) > 0.05
         for: 2m
         labels:
           severity: critical

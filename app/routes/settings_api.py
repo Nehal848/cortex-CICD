@@ -98,10 +98,10 @@ def manage_api_token():
     from app.db import db
     from app.models import User
 
-    username = session.get("username") or getattr(g, "api_user", None) or current_app.config.get("ADMIN_USERNAME", "admin")
+    username = session.get("username") or getattr(g, "api_user", None)
+    if not username:
+        return jsonify({"error": "Authenticated user required to manage token."}), 401
     user = User.query.filter_by(username=username).first()
-    if not user:
-        user = User.query.filter_by(role="admin").first()
     if not user:
         return jsonify({"error": "No user record found to bind token."}), 404
 
@@ -140,14 +140,13 @@ def manage_users():
     if auth:
         return auth
 
-    from app.auth_guard import require_role
+    role_err = check_role("admin")
+    if role_err:
+        return jsonify({"error": "Admin role required to manage users."}), 403
+
     from app.db import db
     from app.models import User
     from werkzeug.security import generate_password_hash
-
-    current_role = User.get_role(session.get("username") or getattr(g, "api_user", "admin"))
-    if current_role != "admin":
-        return jsonify({"error": "Admin role required to manage users."}), 403
 
     if request.method == "GET":
         users = User.query.order_by(User.id.asc()).all()
@@ -202,12 +201,14 @@ def delete_user(username: str):
     if auth:
         return auth
 
+    role_err = check_role("admin")
+    if role_err:
+        return jsonify({"error": "Admin role required to delete users."}), 403
+
     from app.db import db
     from app.models import User
 
-    caller_username = session.get("username") or getattr(g, "api_user", "admin")
-    if User.get_role(caller_username) != "admin":
-        return jsonify({"error": "Admin role required to delete users."}), 403
+    caller_username = session.get("username") or getattr(g, "api_user", "")
 
     if caller_username == username:
         return jsonify({"error": "Cannot delete your own active account."}), 400

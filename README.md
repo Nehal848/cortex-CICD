@@ -100,14 +100,14 @@ graph TD
 
 ## 📸 Screenshots
 
-*(Before uploading, place your screenshots in the `app/static/images/` folder and link them here)*
+*(Before uploading, place your screenshots in the `app/static/img/` folder and link them here)*
 
-- **Dashboard Preview:** `![Dashboard](app/static/images/dashboard.png)`
-- **Pipeline View:** `![Pipeline](app/static/images/pipeline.png)`
-- **Kubernetes Monitor:** `![Kubernetes](app/static/images/kubernetes.png)`
-- **AI Prediction:** `![AI Prediction](app/static/images/ai-prediction.png)`
-- **Self-Healing Incident Timeline:** `![Self Healing](app/static/images/self-healing.png)`
-- **TEE Security Status:** `![TEE](app/static/images/tee.png)`
+- **Dashboard Preview:** `![Dashboard](app/static/img/dashboard.png)`
+- **Pipeline View:** `![Pipeline](app/static/img/pipeline.png)`
+- **Kubernetes Monitor:** `![Kubernetes](app/static/img/kubernetes.png)`
+- **AI Prediction:** `![AI Prediction](app/static/img/ai-prediction.png)`
+- **Self-Healing Incident Timeline:** `![Self Healing](app/static/img/self-healing.png)`
+- **TEE Security Status:** `![TEE](app/static/img/tee.png)`
 
 ---
 
@@ -229,15 +229,13 @@ erDiagram
 
 ```text
 CortexCICD/
-├── app/               # Main Flask app, routes, healing engine, templates
+├── app/               # Main Flask app, routes, healing engine, security, tee, templates
 ├── docker/            # Dockerfiles for the API and workers
 ├── jenkins/           # Pipeline scripts (Jenkinsfile with DevSecOps tools)
 ├── kubernetes/        # K8s manifests (deployment, RBAC, services)
 ├── ml/                # AI models, dataset generation, and prediction logic
 ├── monitoring/        # Prometheus and Grafana dashboards
-├── reports/           # PDF and CSV report generation logic
-├── security/          # Secret scanning and Trivy/Syft/Cosign integrations
-├── tee/               # Trusted Execution Environment (Intel SGX simulation)
+├── reports/           # PDF and JSON report generation logic
 ├── tests/             # Comprehensive pytest suite (API, ML, Healing)
 └── requirements.txt   # Python dependencies
 ```

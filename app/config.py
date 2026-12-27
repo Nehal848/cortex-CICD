@@ -33,13 +33,16 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
 
     @classmethod
-    def validate_production_security(cls):
+    def validate_production_security(cls, config: dict | None = None):
         """Refuse boot in production if default or weak credentials remain."""
         import logging
-        env_val = cls.ENV if cls.ENV != "development" else os.getenv("FLASK_ENV", cls.ENV)
+        cfg = config or {}
+        env_val = cfg.get("ENV") or cfg.get("FLASK_ENV") or (cls.ENV if cls.ENV != "development" else os.getenv("FLASK_ENV", cls.ENV))
         if env_val == "production":
-            secret_val = cls.SECRET_KEY or os.getenv("SECRET_KEY", "")
-            admin_pw = cls.ADMIN_PASSWORD or os.getenv("ADMIN_PASSWORD", "")
+            secret_val = cfg.get("SECRET_KEY") if "SECRET_KEY" in cfg else (os.getenv("SECRET_KEY") if os.getenv("SECRET_KEY") is not None else cls.SECRET_KEY)
+            admin_pw = cfg.get("ADMIN_PASSWORD") if "ADMIN_PASSWORD" in cfg else (os.getenv("ADMIN_PASSWORD") if os.getenv("ADMIN_PASSWORD") is not None else cls.ADMIN_PASSWORD)
+            secret_val = secret_val or ""
+            admin_pw = admin_pw or ""
             insecure_keys = {
                 "super-secret-default-key",
                 "cortex-secret-key-change-in-production",
@@ -66,7 +69,7 @@ class Config:
                 "ALERTMANAGER_TOKEN",
                 "CORTEX_ENCLAVE_MASTER_KEY",
             ):
-                if not os.getenv(optional_prod_secret):
+                if not (cfg.get(optional_prod_secret) or os.getenv(optional_prod_secret)):
                     _log.warning(
                         "[SECURITY WARNING] %s is unset in production — related endpoints/sealing will fail closed or use ephemeral local key.",
                         optional_prod_secret,

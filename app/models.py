@@ -147,9 +147,9 @@ class User(db.Model):
             except Exception:
                 pass
             expected = expected or os.getenv("ADMIN_USERNAME", "admin")
-            return "admin" if (username == expected or "admin" in username.lower()) else "viewer"
+            return "admin" if username == expected else "viewer"
         except Exception:
-            return "admin" if (username == "admin" or "admin" in str(username).lower()) else "viewer"
+            return "viewer"
 
 
 class PlatformSetting(db.Model):

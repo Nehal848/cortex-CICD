@@ -1,8 +1,10 @@
+import logging
 from flask import Blueprint, jsonify, request
 
 from app.auth_guard import _auth, check_role
 
 infra_api_bp = Blueprint('infra_api', __name__, url_prefix="/api")
+logger = logging.getLogger(__name__)
 
 
 # --- PROMETHEUS ---
@@ -15,7 +17,8 @@ def prometheus_metrics():
         from app.services.monitoring_service import get_all_metrics
         return jsonify(get_all_metrics())
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] prometheus_metrics error: %s", exc)
+        return jsonify({"error": "Failed to retrieve Prometheus metrics."}), 500
 
 
 @infra_api_bp.route("/prometheus/http_rate")
@@ -27,7 +30,8 @@ def prometheus_http_rate():
         from app.services.monitoring_service import get_http_rate
         return jsonify(get_http_rate())
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] prometheus_http_rate error: %s", exc)
+        return jsonify({"error": "Failed to retrieve HTTP rate metrics."}), 500
 
 
 # --- DOCKER ---
@@ -40,7 +44,8 @@ def docker_containers():
         from app.integrations import docker_client as dc
         return jsonify({"containers": dc.list_containers(all_containers=True), "summary": dc.get_summary()})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] docker_containers error: %s", exc)
+        return jsonify({"error": "Failed to list Docker containers."}), 500
 
 
 @infra_api_bp.route("/docker/restart/<container_id>", methods=["POST"])
@@ -55,7 +60,8 @@ def docker_restart(container_id):
         from app.integrations import docker_client as dc
         return jsonify(dc.restart_container(container_id))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] docker_restart error: %s", exc)
+        return jsonify({"error": "Failed to restart container."}), 500
 
 
 @infra_api_bp.route("/docker/remove/<container_id>", methods=["DELETE"])
@@ -70,7 +76,8 @@ def docker_remove(container_id):
         from app.integrations import docker_client as dc
         return jsonify(dc.remove_container(container_id, force=True))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] docker_remove error: %s", exc)
+        return jsonify({"error": "Failed to remove container."}), 500
 
 
 @infra_api_bp.route("/docker/stats/<container_id>")
@@ -82,7 +89,8 @@ def docker_stats(container_id):
         from app.integrations import docker_client as dc
         return jsonify(dc.get_container_stats(container_id))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] docker_stats error: %s", exc)
+        return jsonify({"error": "Failed to retrieve container stats."}), 500
 
 
 # --- KUBERNETES ---
@@ -96,7 +104,8 @@ def k8s_pods():
         ns = request.args.get("namespace", None)
         return jsonify({"pods": k8s.list_pods(ns), "summary": k8s.get_cluster_summary()})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] k8s_pods error: %s", exc)
+        return jsonify({"error": "Failed to list Kubernetes pods."}), 500
 
 
 @infra_api_bp.route("/k8s/nodes")
@@ -108,7 +117,8 @@ def k8s_nodes():
         from app.integrations import k8s_client as k8s
         return jsonify({"nodes": k8s.list_nodes()})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] k8s_nodes error: %s", exc)
+        return jsonify({"error": "Failed to list Kubernetes nodes."}), 500
 
 
 @infra_api_bp.route("/k8s/deployments")
@@ -121,7 +131,8 @@ def k8s_deployments():
         ns = request.args.get("namespace", None)
         return jsonify({"deployments": k8s.list_deployments(ns)})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] k8s_deployments error: %s", exc)
+        return jsonify({"error": "Failed to list Kubernetes deployments."}), 500
 
 
 @infra_api_bp.route("/k8s/services")
@@ -134,7 +145,8 @@ def k8s_services():
         ns = request.args.get("namespace", None)
         return jsonify({"services": k8s.list_services(ns)})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] k8s_services error: %s", exc)
+        return jsonify({"error": "Failed to list Kubernetes services."}), 500
 
 
 @infra_api_bp.route("/k8s/restart/<pod_name>", methods=["POST"])
@@ -178,7 +190,8 @@ def k8s_scale(deployment_name):
             deployment_name, cleaned["replicas"], cleaned["namespace"]
         ))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] k8s_scale error: %s", exc)
+        return jsonify({"error": "Failed to scale deployment."}), 500
 
 
 # --- JENKINS ---
@@ -191,7 +204,8 @@ def jenkins_jobs():
         from app.integrations import jenkins_client as jc
         return jsonify({"jobs": jc.get_all_jobs()})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] jenkins_jobs error: %s", exc)
+        return jsonify({"error": "Failed to list Jenkins jobs."}), 500
 
 
 @infra_api_bp.route("/jenkins/trigger/<path:job_name>", methods=["POST"])
@@ -206,7 +220,8 @@ def jenkins_trigger(job_name):
         from app.integrations import jenkins_client as jc
         return jsonify(jc.trigger_build(job_name, request.json or None))
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] jenkins_trigger error: %s", exc)
+        return jsonify({"error": "Failed to trigger Jenkins build."}), 500
 
 
 @infra_api_bp.route("/jenkins/log/<path:job_name>/<int:build_num>")
@@ -218,4 +233,5 @@ def jenkins_log(job_name, build_num):
         from app.integrations import jenkins_client as jc
         return jsonify({"log": jc.get_console_log(job_name, build_num)})
     except Exception as exc:
-        return jsonify({"error": str(exc)}), 500
+        logger.exception("[InfraAPI] jenkins_log error: %s", exc)
+        return jsonify({"error": "Failed to retrieve Jenkins console log."}), 500

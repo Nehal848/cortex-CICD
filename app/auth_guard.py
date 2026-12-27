@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import wraps
 
 from flask import current_app, g, jsonify, request, session
@@ -44,7 +44,7 @@ def _auth():
             from app.models import User
             token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
             users = User.query.filter(User.api_token_hash.isnot(None)).all()
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
             for user in users:
                 if hmac.compare_digest(user.api_token_hash, token_hash):
                     if user.api_token_expires_at and user.api_token_expires_at < now:

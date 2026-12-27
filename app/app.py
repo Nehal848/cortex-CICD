@@ -8,7 +8,7 @@ if __name__ == "__main__":
 
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Flask
 
 # ── Add project root to path so tee/, ml/, security/, reports/ are importable
@@ -410,7 +410,7 @@ def _seed_if_empty():
     if PipelineRun.query.count() > 0:
         return  # already seeded
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
     # ── Pipeline Runs ──────────────────────────────────────────────
     runs = [

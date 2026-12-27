@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, g, jsonify, request, session
 
@@ -75,7 +75,7 @@ def platform_settings():
         row = PlatformSetting.query.filter_by(key=key).first()
         if row:
             row.value = val
-            row.updated_at = datetime.utcnow()
+            row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         else:
             db.session.add(PlatformSetting(key=key, value=val))
     db.session.commit()
@@ -120,7 +120,7 @@ def manage_api_token():
         return jsonify({"error": "'expires_days' must be between 1 and 365."}), 400
 
     raw_token = "cx_" + secrets.token_urlsafe(32)
-    expires_at = datetime.utcnow() + timedelta(days=expires_days)
+    expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=expires_days)
     user.api_token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     user.api_token_expires_at = expires_at
     db.session.commit()

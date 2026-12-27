@@ -1,7 +1,7 @@
 import io
 import logging
 import queue
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import Blueprint, Response, jsonify, request, send_file, stream_with_context
 
@@ -71,7 +71,7 @@ def report_pipeline():
     try:
         from app.services.report_service import build_pipeline_report
         data, mime, ext = build_pipeline_report()
-        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=f"cortex_pipeline_report_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.{ext}")
+        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=f"cortex_pipeline_report_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.{ext}")
     except Exception as exc:
         logger.exception("[ReportsAPI] report_pipeline error: %s", exc)
         return jsonify({"error": "Failed to generate pipeline report."}), 500
@@ -85,7 +85,7 @@ def report_healing():
     try:
         from app.services.report_service import build_healing_report
         data, mime, ext = build_healing_report()
-        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=f"cortex_healing_report_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.{ext}")
+        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=f"cortex_healing_report_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.{ext}")
     except Exception as exc:
         logger.exception("[ReportsAPI] report_healing error: %s", exc)
         return jsonify({"error": "Failed to generate healing report."}), 500
@@ -99,7 +99,7 @@ def report_ai(run_id):
     try:
         from app.services.report_service import build_ai_report
         data, mime, ext = build_ai_report(run_id)
-        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=f"cortex_ai_report_{run_id}_{datetime.utcnow().strftime('%Y%m%d_%H%M')}.{ext}")
+        return send_file(io.BytesIO(data), mimetype=mime, as_attachment=True, download_name=f"cortex_ai_report_{run_id}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M')}.{ext}")
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
     except Exception as exc:

@@ -15,13 +15,20 @@ if (!(Get-Command "kubectl" -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-# Apply RBAC (so the Cortex API has permission to restart pods for healing)
+# Apply Namespace first
+Write-Host "Applying Namespace..." -ForegroundColor Yellow
+kubectl apply -f ..\kubernetes\namespace.yaml
+
+# Apply RBAC (so the Cortex healer has scoped permissions in cortex-system)
 Write-Host "Applying RBAC..." -ForegroundColor Yellow
 kubectl apply -f ..\kubernetes\healing-rbac.yaml
 
-# Apply Deployment
-Write-Host "Applying Deployment..." -ForegroundColor Yellow
+# Apply Deployment, Service, HPA, and Ingress
+Write-Host "Applying Deployment, Service, HPA, and Ingress..." -ForegroundColor Yellow
 kubectl apply -f ..\kubernetes\deployment.yaml
+kubectl apply -f ..\kubernetes\service.yaml
+kubectl apply -f ..\kubernetes\hpa.yaml
+kubectl apply -f ..\kubernetes\ingress.yaml
 
 Write-Host "Deployment successful! Checking status:" -ForegroundColor Green
-kubectl get pods
+kubectl get pods -n cortex-system

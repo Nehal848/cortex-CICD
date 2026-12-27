@@ -277,7 +277,7 @@
 
     try {
       // Step 1: predict
-      const predResp = await fetch(`/api/predict/${currentRunId}`);
+      const predResp = await fetch(`/api/predict/${encodeURIComponent(currentRunId)}`);
       if (!predResp.ok) throw new Error('Prediction API error');
       const pred = await predResp.json();
       currentPrediction = pred;
@@ -298,9 +298,14 @@
 
       renderPrediction(pred, rca);
     } catch (err) {
-      rcaContent.innerHTML = `<div class="pred-placeholder">
-        <i class="fa-solid fa-triangle-exclamation" style="color:#f87171"></i>
-        <p>Analysis failed: ${err.message}</p></div>`;
+      rcaContent.textContent = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'pred-placeholder';
+      wrap.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:#f87171"></i>';
+      const p = document.createElement('p');
+      p.textContent = `Analysis failed: ${err.message}`;
+      wrap.appendChild(p);
+      rcaContent.appendChild(wrap);
     } finally {
       btnAnalyze.disabled = false;
       btnAnalyze.innerHTML = '<i class="fa-solid fa-brain"></i> Analyse with AI';
@@ -334,21 +339,41 @@
     recAction.textContent = pred.recommended_action || '—';
     altAction.textContent = `Alternative: ${pred.alternative_action || '—'}`;
 
-    // RCA
+    // RCA (safe DOM nodes to prevent XSS from log excerpts)
     if (rca.root_cause) {
-      let recs = '';
+      rcaContent.textContent = '';
+      const causeEl = document.createElement('p');
+      causeEl.className = 'rca-cause';
+      causeEl.textContent = rca.root_cause;
+      rcaContent.appendChild(causeEl);
+
+      if (Array.isArray(rca.evidence) && rca.evidence.length > 0) {
+        const ul = document.createElement('ul');
+        ul.className = 'rca-evidence-list';
+        rca.evidence.forEach(e => {
+          const li = document.createElement('li');
+          li.innerHTML = '<i class="fa-solid fa-circle-dot" style="font-size:.6rem;margin-top:.25rem"></i>';
+          li.appendChild(document.createTextNode(String(e ?? '')));
+          ul.appendChild(li);
+        });
+        rcaContent.appendChild(ul);
+      }
+
+      const recHeader = document.createElement('div');
+      recHeader.style.cssText = 'font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:.5rem;';
+      recHeader.textContent = 'Recommendations';
+      rcaContent.appendChild(recHeader);
+
+      const recsWrap = document.createElement('div');
+      recsWrap.className = 'rca-recs';
       (rca.recommendations || []).forEach(r => {
-        recs += `<div class="rca-rec-item"><i class="fa-solid fa-check-circle"></i> ${r}</div>`;
+        const item = document.createElement('div');
+        item.className = 'rca-rec-item';
+        item.innerHTML = '<i class="fa-solid fa-check-circle"></i> ';
+        item.appendChild(document.createTextNode(String(r ?? '')));
+        recsWrap.appendChild(item);
       });
-      let evid = '';
-      (rca.evidence || []).forEach(e => {
-        evid += `<li><i class="fa-solid fa-circle-dot" style="font-size:.6rem;margin-top:.25rem"></i>${e}</li>`;
-      });
-      rcaContent.innerHTML = `
-        <p class="rca-cause">${rca.root_cause}</p>
-        ${evid ? `<ul class="rca-evidence-list">${evid}</ul>` : ''}
-        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:.5rem;">Recommendations</div>
-        <div class="rca-recs">${recs}</div>`;
+      rcaContent.appendChild(recsWrap);
     } else {
       rcaContent.innerHTML = `<div class="pred-placeholder">
         <i class="fa-solid fa-circle-check" style="color:#4ade80"></i>
@@ -358,7 +383,8 @@
     // Enable heal buttons
     if (pred.failure_type && pred.failure_type !== 'None') {
       btnHeal.disabled = false;
-      healBtnLabel.textContent = `Trigger Auto-Heal (${pred.recommended_action})`;
+      const lbl = document.getElementById('heal-btn-label');
+      if (lbl) lbl.textContent = `Trigger Auto-Heal (${pred.recommended_action})`;
     }
     btnPipeline.disabled = false;
   }
@@ -371,7 +397,7 @@
     healResult.style.display = 'none';
 
     try {
-      const resp = await fetch(`/api/heal/${currentRunId}`, {
+      const resp = await fetch(`/api/heal/${encodeURIComponent(currentRunId)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
@@ -430,7 +456,8 @@
       <i class="fa-solid fa-brain"></i>
       <p>Select a pipeline run and click <strong>Analyse with AI</strong>.</p></div>`;
     btnHeal.disabled = true;
-    healBtnLabel.textContent = 'Trigger Auto-Heal';
+    const lbl = document.getElementById('heal-btn-label');
+    if (lbl) lbl.textContent = 'Trigger Auto-Heal';
     btnPipeline.disabled = true;
     healResult.style.display = 'none';
   }

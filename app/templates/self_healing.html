@@ -242,7 +242,7 @@
     <tbody id="history-tbody">
       {% if events %}
         {% for e in events %}
-        <tr data-outcome="{{ e.outcome | lower }}">
+        <tr data-outcome="{{ e.outcome | lower }}" data-run="{{ e.run_id }}">
           <td><span style="font-family:monospace;color:var(--accent-purple)">{{ e.run_id }}</span></td>
           <td>{{ e.failure_type }}</td>
           <td>
@@ -418,17 +418,96 @@
   });
 
   // ── Refresh history via API ──────────────────────────────────
+  const STRATEGY_CLASS = {
+    'Auto Retry': 'sp-retry',
+    'Pod Restart': 'sp-restart',
+    'Rollback': 'sp-rollback',
+    'Scale Up': 'sp-scale',
+    'Escalate': 'sp-escalate',
+  };
+  const STRATEGY_ICON = {
+    'Auto Retry': 'fa-arrows-rotate',
+    'Pod Restart': 'fa-power-off',
+    'Rollback': 'fa-rotate-left',
+    'Scale Up': 'fa-arrow-up',
+  };
+  const OUTCOME_DOT = {
+    'Resolved': 'dot-resolved',
+    'Escalated': 'dot-escalated',
+    'Failed': 'dot-failed',
+  };
+
+  function buildHistoryRow(ev) {
+    const tr = document.createElement('tr');
+    tr.dataset.outcome = String(ev.outcome || '').toLowerCase();
+    tr.dataset.run = String(ev.run_id || '');
+
+    const tdRun = document.createElement('td');
+    const runSpan = document.createElement('span');
+    runSpan.style.cssText = 'font-family:monospace;color:var(--accent-purple)';
+    runSpan.textContent = String(ev.run_id || '');
+    tdRun.appendChild(runSpan);
+
+    const tdFail = document.createElement('td');
+    tdFail.textContent = String(ev.failure_type || '');
+
+    const tdStrat = document.createElement('td');
+    const pill = document.createElement('span');
+    pill.className = `strategy-pill ${STRATEGY_CLASS[ev.strategy] || 'sp-retry'}`;
+    const sIcon = document.createElement('i');
+    sIcon.className = `fa-solid ${STRATEGY_ICON[ev.strategy] || 'fa-bell'}`;
+    pill.appendChild(sIcon);
+    pill.appendChild(document.createTextNode(' ' + String(ev.strategy || '')));
+    tdStrat.appendChild(pill);
+
+    const tdOut = document.createElement('td');
+    const dot = document.createElement('span');
+    dot.className = `outcome-dot ${OUTCOME_DOT[ev.outcome] || 'dot-failed'}`;
+    tdOut.appendChild(dot);
+    tdOut.appendChild(document.createTextNode(String(ev.outcome || '')));
+
+    const tdTs = document.createElement('td');
+    tdTs.style.cssText = 'color:var(--text-muted);font-size:.75rem';
+    tdTs.textContent = String(ev.timestamp || '');
+
+    const tdAct = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.className = 'btn-heal-row';
+    btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Re-Heal';
+    btn.addEventListener('click', () => window.prefillHeal(String(ev.run_id || '')));
+    tdAct.appendChild(btn);
+
+    tr.appendChild(tdRun);
+    tr.appendChild(tdFail);
+    tr.appendChild(tdStrat);
+    tr.appendChild(tdOut);
+    tr.appendChild(tdTs);
+    tr.appendChild(tdAct);
+    return tr;
+  }
+
   async function refreshHistory() {
     try {
       const resp = await fetch('/api/healing/status');
+      if (!resp.ok) return;
       const data = await resp.json();
-      if (!data.events) return;
+      if (!Array.isArray(data.events) || data.events.length === 0) return;
       const tbody = document.getElementById('history-tbody');
-      // Prepend new events without full page reload
-      const newest = data.events[0];
-      if (!newest) return;
-      const existing = tbody.querySelector(`[data-run="${newest.run_id}"]`);
-      if (existing) return; // already there
+      if (!tbody) return;
+
+      const emptyRow = tbody.querySelector('.empty-history');
+      if (emptyRow) emptyRow.closest('tr').remove();
+
+      const existingKeys = new Set(
+        Array.from(tbody.querySelectorAll('tr[data-run]')).map(r => `${r.dataset.run}|${r.dataset.outcome}`)
+      );
+      data.events.slice().reverse().forEach(ev => {
+        const key = `${ev.run_id || ''}|${String(ev.outcome || '').toLowerCase()}`;
+        if (!existingKeys.has(key)) {
+          tbody.prepend(buildHistoryRow(ev));
+          existingKeys.add(key);
+        }
+      });
     } catch (e) { /* silent */ }
   }
 

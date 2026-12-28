@@ -123,8 +123,8 @@
     <div class="dashboard-card">
       <div style="cursor: pointer;" onclick="window.location.href='/tee'">
         <div class="card-label">TEE Status (Enclave)</div>
-        <div class="card-value green-text">Running</div>
-        <div class="card-meta">Score: 98/100 · Verified</div>
+        <div class="card-value green-text" id="dash-tee-status">Checking…</div>
+        <div class="card-meta" id="dash-tee-meta">Loading attestation…</div>
       </div>
       <div class="card-visual-container">
         <div class="visual-icon-bg teal"><i class="fa-solid fa-microchip"></i></div>
@@ -297,7 +297,7 @@
           <div>
             <div class="healed-value-title">Total Incidents Handled</div>
             <div class="healed-value-count" id="incidents-count-val">
-              17 <span>Total</span>
+              {{ (stats.healed_runs or 0) + (stats.failed_builds or 0) }} <span>Total</span>
             </div>
           </div>
           <div class="sparkline-container">
@@ -346,6 +346,23 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
+      // Hydrate TEE status card from live API instead of hardcoded mock text
+      fetch('/api/tee/status')
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          const statusEl = document.getElementById('dash-tee-status');
+          const metaEl = document.getElementById('dash-tee-meta');
+          if (!data || !statusEl || !metaEl) return;
+          statusEl.textContent = data.overall_status || 'Unknown';
+          const score = data.attestation && data.attestation.security_score;
+          const attStatus = data.attestation && data.attestation.status;
+          metaEl.textContent = score != null ? `Score: ${score}/100 · ${attStatus || 'Checked'}` : (attStatus || 'Status loaded');
+        })
+        .catch(() => {
+          const statusEl = document.getElementById('dash-tee-status');
+          if (statusEl) statusEl.textContent = 'Unavailable';
+        });
+
       const container = document.getElementById('ai-timeline-container');
       const btnSimulate = document.getElementById('btn-simulate-heal');
 

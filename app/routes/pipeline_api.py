@@ -118,8 +118,17 @@ def api_heal(run_id):
     if role_err:
         return role_err
     try:
+        payload = request.json or {}
+        run_async = (
+            str(request.args.get("async", "")).lower() in ("true", "1")
+            or bool(payload.get("async"))
+        )
+        if run_async:
+            from app.healing import scheduler
+            result = scheduler.enqueue_now(run_id, payload)
+            return jsonify(result), (202 if result.get("queued") else 503)
         from app.services.healing_service import trigger_healing_now
-        return jsonify(trigger_healing_now(run_id, request.json or {}))
+        return jsonify(trigger_healing_now(run_id, payload))
     except Exception as exc:
         logger.exception("[PipelineAPI] api_heal error: %s", exc)
         return jsonify({"error": "Failed to trigger healing cycle."}), 500

@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import logging
 import os
 from datetime import datetime, timezone
 from functools import wraps
@@ -7,6 +8,8 @@ from functools import wraps
 from flask import current_app, g, jsonify, request, session
 
 from app.http_security import should_enforce_csrf, validate_csrf_token
+
+logger = logging.getLogger(__name__)
 
 
 def _extract_api_token() -> str:
@@ -52,8 +55,8 @@ def _auth():
                     g.api_user = user.username
                     g.api_user_role = user.role or "viewer"
                     return None
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("[Auth] DB API token lookup failed: %s", exc)
 
     return jsonify({"error": "Unauthorized"}), 401
 

@@ -28,6 +28,9 @@ def tee_attestation():
     auth = _auth()
     if auth:
         return auth
+    role_err = check_role("operator")
+    if role_err:
+        return role_err
     try:
         from app.tee import attestation
         return jsonify(attestation.generate_attestation_report(request.args.get("nonce", None)))
@@ -60,6 +63,9 @@ def tee_secrets_list():
     auth = _auth()
     if auth:
         return auth
+    role_err = check_role("admin")
+    if role_err:
+        return role_err
     try:
         from app.tee import secure_storage
         return jsonify(secure_storage.get_store_info())
@@ -98,6 +104,9 @@ def security_secrets_scan():
     auth = _auth()
     if auth:
         return auth
+    role_err = check_role("operator")
+    if role_err:
+        return role_err
     try:
         from app.security import secret_scanner
         return jsonify(secret_scanner.scan_directory(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))))

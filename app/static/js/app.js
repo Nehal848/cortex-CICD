@@ -1493,41 +1493,67 @@ function initGlobalButtonActions() {
     });
   }
 
-  // 4. Global Search Bar Interactions
+  // 4. Global Search Bar Interactions (live API search)
   const searchContainer = document.querySelector(".search-box-container");
   const searchInput = document.querySelector(".top-search-input");
   if (searchContainer && searchInput) {
-    const triggerSearch = () => {
+    const triggerSearch = async () => {
       const query = searchInput.value.trim();
       if (!query) {
-        showFlashNotification("Please enter a search keyword (e.g., 'RUN-4820', 'pod', 'error')", "var(--gold-gauge)");
+        showFlashNotification("Please enter a search keyword (e.g., 'RUN-4818', 'OOM', 'memory')", "var(--gold-gauge)");
         return;
       }
-      showInteractiveModal(`Search Results: "${query}"`, `
-        <div style="display: flex; flex-direction: column; gap: 0.8rem;">
-          <div class="dashboard-card" style="margin: 0; padding: 0.8rem 1rem; cursor: pointer;" onclick="window.location.href='/pipeline'">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-weight: 600; color: var(--text-gold-light);"><i class="fa-solid fa-rocket" style="color: var(--purple-gauge);"></i> Pipeline RUN-4820 (main)</span>
-              <span class="run-status-pill status-healed">Healed</span>
-            </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">Found match in build logs and AI self-healing diagnostics patch.</div>
-          </div>
-          <div class="dashboard-card" style="margin: 0; padding: 0.8rem 1rem; cursor: pointer;" onclick="window.location.href='/deployments'">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-weight: 600; color: var(--text-gold-light);"><i class="fa-solid fa-box" style="color: var(--teal-graph);"></i> frontend-service (v1.2.6)</span>
-              <span class="status-label healthy">4/4 Running</span>
-            </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">Production namespace deployment config match.</div>
-          </div>
-          <div class="dashboard-card" style="margin: 0; padding: 0.8rem 1rem; cursor: pointer;" onclick="window.location.href='/logs'">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-weight: 600; color: var(--text-gold-light);"><i class="fa-solid fa-file-lines" style="color: var(--gold-gauge);"></i> Container Error Trace</span>
-              <span class="log-badge error">ERROR</span>
-            </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">SyntaxError: unclosed parenthesis in routes.py (Line 27).</div>
-          </div>
-        </div>
-      `, [{ text: "Close Search", color: "var(--text-secondary)", action: () => {} }]);
+      const needle = query.toLowerCase();
+      const cards = [];
+      try {
+        const [healRes, alertRes] = await Promise.all([
+          fetch("/api/healing/status"),
+          fetch("/api/alerts/active"),
+        ]);
+        if (healRes.ok) {
+          const healData = await healRes.json();
+          (healData.events || []).forEach(ev => {
+            const hay = `${ev.run_id} ${ev.failure_type} ${ev.strategy} ${ev.outcome}`.toLowerCase();
+            if (hay.includes(needle)) {
+              cards.push(`
+                <div class="dashboard-card" style="margin: 0; padding: 0.8rem 1rem; cursor: pointer;" onclick="window.location.href='/self-healing'">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600; color: var(--text-gold-light);"><i class="fa-solid fa-gears" style="color: var(--purple-gauge);"></i> ${escapeHtml(ev.run_id)} — ${escapeHtml(ev.failure_type)}</span>
+                    <span class="run-status-pill status-healed">${escapeHtml(ev.outcome)}</span>
+                  </div>
+                  <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">Strategy: ${escapeHtml(ev.strategy)} &bull; ${escapeHtml(ev.timestamp || "")}</div>
+                </div>`);
+            }
+          });
+        }
+        if (alertRes.ok) {
+          const alertData = await alertRes.json();
+          (alertData.alerts || []).forEach(a => {
+            const hay = `${a.title} ${a.severity} ${a.source} ${a.status}`.toLowerCase();
+            if (hay.includes(needle)) {
+              cards.push(`
+                <div class="dashboard-card" style="margin: 0; padding: 0.8rem 1rem; cursor: pointer;" onclick="window.location.href='/alerts'">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 600; color: var(--text-gold-light);"><i class="fa-solid fa-bell" style="color: var(--gold-gauge);"></i> ${escapeHtml(a.title)}</span>
+                    <span class="badge">${escapeHtml(a.severity)}</span>
+                  </div>
+                  <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.3rem;">Source: ${escapeHtml(a.source)} &bull; Status: ${escapeHtml(a.status)}</div>
+                </div>`);
+            }
+          });
+        }
+      } catch (_err) {
+        showFlashNotification("Search request failed.", "var(--red-failed)");
+        return;
+      }
+
+      const bodyHtml = cards.length
+        ? `<div style="display: flex; flex-direction: column; gap: 0.8rem;">${cards.slice(0, 12).join("")}</div>`
+        : `<div style="text-align: center; color: var(--text-secondary); padding: 1.5rem 0;">No live alerts or healing events matched "${escapeHtml(query)}".</div>`;
+
+      showInteractiveModal(`Search Results: "${query}"`, bodyHtml, [
+        { text: "Close Search", color: "var(--text-secondary)", action: () => {} }
+      ]);
     };
 
     searchInput.addEventListener("keydown", (e) => {

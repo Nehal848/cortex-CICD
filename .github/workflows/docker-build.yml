@@ -39,8 +39,18 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.api
+          load: true
           push: false
           tags: cortex/api:test
+
+      - name: Scan API Image for Vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cortex/api:test
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
 
       - name: Build Worker Container Image
         uses: docker/build-push-action@v5

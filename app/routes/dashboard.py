@@ -32,7 +32,21 @@ def pipeline():
     redir = _require_login()
     if redir: return redir
     runs = PipelineRun.query.order_by(PipelineRun.created_at.desc()).limit(100).all()
-    return render_template("pipeline.html", active_page="pipeline", runs=runs)
+    total = len(runs)
+    failed_count = sum(1 for r in runs if r.status == "Failed")
+    healed_count = sum(1 for r in runs if r.status == "Healed")
+    success_count = sum(1 for r in runs if r.status == "Success")
+    durations = [r.duration_secs for r in runs if r.duration_secs and r.duration_secs > 0]
+    avg_mins = round((sum(durations) / len(durations)) / 60, 1) if durations else 0.0
+    success_rate = round((success_count + healed_count) / total * 100, 1) if total else 0.0
+    pipeline_stats = {
+        "total_builds": total,
+        "success_rate": success_rate,
+        "avg_build_mins": avg_mins,
+        "failed_builds": failed_count,
+        "auto_recoveries": healed_count,
+    }
+    return render_template("pipeline.html", active_page="pipeline", runs=runs, pipeline_stats=pipeline_stats)
 
 @dashboard_bp.route("/deployments")
 def deployments():

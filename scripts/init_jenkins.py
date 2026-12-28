@@ -6,6 +6,7 @@ from requests.auth import HTTPBasicAuth
 JENKINS_URL = os.getenv("JENKINS_URL", "http://localhost:8080").rstrip("/")
 USER = os.getenv("JENKINS_USER", "admin")
 TOKEN = os.getenv("JENKINS_TOKEN", "")
+JOB_NAME = os.getenv("JENKINS_JOB_NAME", "CortexCICD_Self-Healing-CI-CD")
 
 # Basic Jenkins Pipeline XML
 JOB_XML = """<?xml version='1.1' encoding='UTF-8'?>
@@ -77,7 +78,7 @@ def init_jenkins():
     except requests.exceptions.RequestException as exc:
         print(f"Warning: could not fetch Jenkins CSRF crumb ({exc}).")
 
-    job_name = "CortexCICD_Self-Healing-CI-CD"
+    job_name = JOB_NAME
     create_url = f"{JENKINS_URL}/createItem?name={job_name}"
 
     print(f"Creating job: {job_name}")

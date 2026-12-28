@@ -55,7 +55,8 @@ class AutoRetryStrategy(BaseStrategy):
     def execute(self, context: dict) -> dict:
         t0 = time.time()
         actions = []
-        job_name = context.get("job_name", "CortexCICD/Self-Healing-CI-CD")
+        import os
+        job_name = context.get("job_name") or os.getenv("DEFAULT_JENKINS_JOB", "CortexCICD/Self-Healing-CI-CD")
 
         try:
             from ..integrations import jenkins_client
@@ -149,8 +150,9 @@ class ScaleUpStrategy(BaseStrategy):
     def execute(self, context: dict) -> dict:
         t0 = time.time()
         actions = []
-        dep_name  = context.get("deployment_name", "cortex-api")
-        namespace = context.get("namespace", "default")
+        import os
+        dep_name  = context.get("deployment_name") or os.getenv("DEFAULT_DEPLOYMENT_NAME", "cortex-api")
+        namespace = context.get("namespace") or os.getenv("K8S_NAMESPACE", "default")
 
         try:
             from ..integrations import k8s_client
@@ -158,7 +160,8 @@ class ScaleUpStrategy(BaseStrategy):
             deployments = k8s_client.list_deployments(namespace)
             dep = next((d for d in deployments if d["name"] == dep_name), None)
             current = dep["replicas"] if dep else 1
-            new_replicas = min(current + 1, 5)  # cap at 5
+            max_replicas = int(os.getenv("HEALING_MAX_REPLICAS", "5"))
+            new_replicas = min(current + 1, max_replicas)
 
             actions.append(f"Current replicas: {current} — scaling to {new_replicas}")
             result = k8s_client.scale_deployment(dep_name, new_replicas, namespace)

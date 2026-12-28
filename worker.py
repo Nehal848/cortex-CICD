@@ -143,9 +143,11 @@ def main(run_once: bool = False) -> None:
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
 
-    while not stop_event.wait(timeout=30):
+    tick_secs = int(os.getenv("WORKER_TICK_SECS", "30"))
+    lock_ttl = int(os.getenv("WORKER_LOCK_TTL_SECS", "45"))
+    while not stop_event.wait(timeout=tick_secs):
         try:
-            now_leader = _acquire_leader_lock()
+            now_leader = _acquire_leader_lock(ttl_secs=lock_ttl)
             if now_leader and not is_leader:
                 scheduler.start(app, db, HealingEvent, PipelineRun)
                 status_poller.start(app, db)
@@ -162,13 +164,15 @@ def main(run_once: bool = False) -> None:
             cpu_val = pc.get_cpu_usage()
             mem_val = pc.get_memory_usage()
             disk_val = pc.get_disk_usage()
+            metrics_source = "prometheus" if pc._is_available() else "simulated"
             publish("metrics.tick", {
                 "cpu_percent": cpu_val,
                 "memory_percent": mem_val,
                 "disk_percent": disk_val,
-                "source": "prometheus" if pc._is_available() else "simulated",
+                "source": metrics_source,
             })
-            _check_resource_thresholds(app, cpu_val, mem_val)
+            if metrics_source == "prometheus":
+                _check_resource_thresholds(app, cpu_val, mem_val)
             publish("system.status", {
                 "sse_clients": subscriber_count(),
                 "poller_running": status_poller.is_running(),

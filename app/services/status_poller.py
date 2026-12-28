@@ -22,7 +22,9 @@ _stop_event = threading.Event()
 _app = None
 _db = None
 
-POLL_INTERVAL = 15  # seconds between full sweeps
+import os
+
+POLL_INTERVAL = int(os.getenv("STATUS_POLLER_INTERVAL_SECS", "15"))  # seconds between full sweeps
 
 
 def start(app, db):
@@ -87,7 +89,7 @@ def _resolve_run(run):
     from app.models import PipelineRun
     from app.healing import scheduler as healing_scheduler
 
-    job_name     = run.jenkins_job_name or "CortexCICD/Self-Healing-CI-CD"
+    job_name     = run.jenkins_job_name or os.getenv("DEFAULT_JENKINS_JOB", "CortexCICD/Self-Healing-CI-CD")
     build_number = run.jenkins_build_number
 
     # If we don't have a build number, attempt to grab the latest build

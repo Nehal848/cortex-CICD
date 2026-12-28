@@ -38,7 +38,7 @@ services:
       # Set SESSION_COOKIE_SECURE=true in production (requires HTTPS)
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
       - TRUSTED_PROXY_COUNT=${TRUSTED_PROXY_COUNT:-1}
-      - DATABASE_URL=postgresql://cortex:cortex@postgres:5432/cortex
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-cortex}:${POSTGRES_PASSWORD:-cortex}@postgres:5432/${POSTGRES_DB:-cortex}
       - REDIS_URL=redis://redis:6379/0
       - PROMETHEUS_URL=http://prometheus:9090
       - JENKINS_URL=http://jenkins:8080
@@ -62,7 +62,7 @@ services:
       - SECRET_KEY=${SECRET_KEY:-dev-local-compose-secret-change-me}
       - CORTEX_ENCLAVE_MASTER_KEY=${CORTEX_ENCLAVE_MASTER_KEY:-}
       - WORKER_METRICS_PORT=9101
-      - DATABASE_URL=postgresql://cortex:cortex@postgres:5432/cortex
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-cortex}:${POSTGRES_PASSWORD:-cortex}@postgres:5432/${POSTGRES_DB:-cortex}
       - REDIS_URL=redis://redis:6379/0
       - PROMETHEUS_URL=http://prometheus:9090
       - JENKINS_URL=http://jenkins:8080

@@ -316,3 +316,28 @@
     <button class="btn btn-outline-purple" id="btn-view-alerts"><i class="fa-solid fa-bell"></i> View Alerts</button>
   </div>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    async function syncK8sStatus() {
+      try {
+        const res = await fetch('/api/k8s/pods');
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.summary || {};
+        const vals = document.querySelectorAll('.k8s-status-grid .status-card-value');
+        if (vals.length >= 4) {
+          vals[0].textContent = s.total_pods ?? 0;
+          vals[1].textContent = s.running_pods ?? 0;
+          vals[2].textContent = s.pending_pods ?? 0;
+          vals[3].textContent = s.failed_pods ?? 0;
+        }
+      } catch (_err) {}
+    }
+    document.addEventListener('DOMContentLoaded', syncK8sStatus);
+    const refreshBtn = document.querySelector('.page-actions-section .btn-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', syncK8sStatus);
+  })();
+</script>
+{% endblock %}

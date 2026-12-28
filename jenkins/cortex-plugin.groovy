@@ -9,7 +9,7 @@ def call(Map config = [:]) {
     } catch (Exception e) {
         if (config.autoHeal) {
             echo "[Cortex] Failure detected! Reporting build context to Cortex..."
-            def webhookUrl = config.webhook ?: "${env.CORTEX_URL ?: 'http://cortex-api.cortex-system.svc.cluster.local:5000'}/webhooks/jenkins"
+            def webhookUrl = config.webhook ?: "${env.CORTEX_URL ?: 'http://cortex-api.cortex-system.svc.cluster.local'}/webhooks/jenkins"
             def runId = config.runId ?: (env.CORTEX_RUN_ID ?: "${env.JOB_NAME}-${env.BUILD_NUMBER}".replaceAll(/[^A-Za-z0-9_-]/, '-').take(40))
             def token = config.token ?: (env.JENKINS_WEBHOOK_SECRET ?: '')
             def logLines = []

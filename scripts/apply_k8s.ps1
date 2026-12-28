@@ -5,9 +5,14 @@ Deploys Cortex CI/CD manifests to the local Kubernetes cluster.
 This script applies the RBAC roles and Deployments for Cortex in Minikube/Docker Desktop.
 #>
 
-$ErrorActionPreference = "Stop"
+param(
+    [string]$Namespace = "cortex-system"
+)
 
-Write-Host "Applying Cortex CI/CD Kubernetes manifests..." -ForegroundColor Cyan
+$ErrorActionPreference = "Stop"
+$K8sDir = Join-Path $PSScriptRoot "..\kubernetes"
+
+Write-Host "Applying Cortex CI/CD Kubernetes manifests to namespace '$Namespace'..." -ForegroundColor Cyan
 
 # Check if kubectl is installed
 if (!(Get-Command "kubectl" -ErrorAction SilentlyContinue)) {
@@ -17,18 +22,18 @@ if (!(Get-Command "kubectl" -ErrorAction SilentlyContinue)) {
 
 # Apply Namespace first
 Write-Host "Applying Namespace..." -ForegroundColor Yellow
-kubectl apply -f ..\kubernetes\namespace.yaml
+kubectl apply -f (Join-Path $K8sDir "namespace.yaml")
 
-# Apply RBAC (so the Cortex healer has scoped permissions in cortex-system)
+# Apply RBAC (so the Cortex healer has scoped permissions in the namespace)
 Write-Host "Applying RBAC..." -ForegroundColor Yellow
-kubectl apply -f ..\kubernetes\healing-rbac.yaml
+kubectl apply -f (Join-Path $K8sDir "healing-rbac.yaml")
 
 # Apply Deployment, Service, HPA, and Ingress
 Write-Host "Applying Deployment, Service, HPA, and Ingress..." -ForegroundColor Yellow
-kubectl apply -f ..\kubernetes\deployment.yaml
-kubectl apply -f ..\kubernetes\service.yaml
-kubectl apply -f ..\kubernetes\hpa.yaml
-kubectl apply -f ..\kubernetes\ingress.yaml
+kubectl apply -f (Join-Path $K8sDir "deployment.yaml")
+kubectl apply -f (Join-Path $K8sDir "service.yaml")
+kubectl apply -f (Join-Path $K8sDir "hpa.yaml")
+kubectl apply -f (Join-Path $K8sDir "ingress.yaml")
 
 Write-Host "Deployment successful! Checking status:" -ForegroundColor Green
-kubectl get pods -n cortex-system
+kubectl get pods -n $Namespace

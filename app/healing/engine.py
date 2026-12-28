@@ -35,12 +35,13 @@ class HealingEngine:
         -------
         dict — final healing result
         """
+        import os
         context = context or {}
         context.setdefault("run_id", run_id)
-        context.setdefault("namespace", "default")
-        context.setdefault("deployment_name", "cortex-api")
-        context.setdefault("pod_name", "cortex-api-pod")
-        context.setdefault("job_name", "CortexCICD/Self-Healing-CI-CD")
+        context.setdefault("namespace", os.getenv("K8S_NAMESPACE", "default"))
+        context.setdefault("deployment_name", os.getenv("DEFAULT_DEPLOYMENT_NAME", "cortex-api"))
+        context.setdefault("pod_name", f"{context['deployment_name']}-pod")
+        context.setdefault("job_name", os.getenv("DEFAULT_JENKINS_JOB", "CortexCICD/Self-Healing-CI-CD"))
 
         logger.info("[HealingEngine] Starting healing cycle for %s", run_id)
 

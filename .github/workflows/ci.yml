@@ -65,7 +65,7 @@ jobs:
           DATABASE_URL: ""
           REDIS_URL: ""
         run: |
-          python -m pytest tests/ --cov=app --cov=ml --cov-report=xml --ignore=tests/run_tests.py -p no:cacheprovider
+          python -m pytest tests/ --cov=app --cov=ml --cov-report=xml -p no:cacheprovider
 
       - name: Upload Coverage Report
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'

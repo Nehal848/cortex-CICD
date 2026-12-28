@@ -12,11 +12,14 @@ logger = logging.getLogger(__name__)
 
 _scheduler = None
 _engine    = None
+_app       = None
 
 
-def init_engine(db, HealingEvent, PipelineRun):
+def init_engine(db, HealingEvent, PipelineRun, app=None):
     """Initialise HealingEngine without starting the background polling loop."""
-    global _engine
+    global _engine, _app
+    if app is not None:
+        _app = app
     if _engine is None:
         from .engine import HealingEngine
         _engine = HealingEngine(db, HealingEvent, PipelineRun)
@@ -33,7 +36,7 @@ def start(app, db, HealingEvent, PipelineRun):
     if _scheduler is not None:
         return  # already running
 
-    init_engine(db, HealingEvent, PipelineRun)
+    init_engine(db, HealingEvent, PipelineRun, app=app)
 
     def _poll():
         """Poll for failed runs and attempt healing inside the app context."""
@@ -89,3 +92,34 @@ def trigger_now(run_id: str, context: dict | None = None) -> dict:
     if _engine is None:
         return {"success": False, "message": "Healing engine not initialised."}
     return _engine.handle_failure(run_id, context)
+
+
+def enqueue_now(run_id: str, context: dict | None = None, app=None) -> dict:
+    """Dispatch healing in a background daemon thread so HTTP workers stay non-blocking."""
+    if _engine is None:
+        return {"queued": False, "success": False, "message": "Healing engine not initialised."}
+
+    target_app = app or _app
+    if target_app is None:
+        try:
+            from flask import current_app
+            target_app = current_app._get_current_object()
+        except RuntimeError:
+            return {"queued": False, "success": False, "message": "Application context unavailable."}
+
+    ctx_copy = dict(context or {})
+
+    def _run():
+        with target_app.app_context():
+            try:
+                _engine.handle_failure(run_id, ctx_copy)
+            except Exception as exc:
+                logger.exception("[Scheduler] Async healing failed for %s: %s", run_id, exc)
+
+    threading.Thread(target=_run, daemon=True, name=f"Heal-{run_id}").start()
+    return {
+        "queued": True,
+        "success": True,
+        "run_id": run_id,
+        "message": f"Healing cycle queued for {run_id}.",
+    }

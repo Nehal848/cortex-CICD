@@ -10,6 +10,27 @@ permissions:
   contents: read
 
 jobs:
+  lint-and-security:
+    name: Static Lint & Security Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Lint & Security Tools
+        run: pip install ruff bandit
+
+      - name: Syntax & Undefined-Name Check (ruff)
+        run: ruff check --select E9,F63,F7,F82 app ml reports tests worker.py wsgi.py entrypoint.py
+
+      - name: Security Scan (bandit, high severity)
+        run: bandit -q -r app ml reports worker.py -ll -ii
+
   test:
     name: Run Test Suite (${{ matrix.os }} - Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}

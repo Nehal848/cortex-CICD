@@ -430,10 +430,15 @@
       const resp = await fetch('/api/pipeline/run', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ job_name: 'CortexCICD/Self-Healing-CI-CD' }),
+        body: JSON.stringify({ job_name: 'CortexCICD/Self-Healing-CI-CD', branch: 'main' }),
       });
       const data = await resp.json();
-      alert(data.message || 'Pipeline triggered!');
+      if (!resp.ok) {
+        const msg = (data.errors && data.errors.join(', ')) || data.error || `HTTP ${resp.status}`;
+        alert(`Failed to trigger pipeline: ${msg}`);
+      } else {
+        alert(data.message || 'Pipeline triggered!');
+      }
     } catch(e) { alert('Failed to trigger pipeline'); }
     finally {
       btnPipeline.disabled = false;

@@ -38,19 +38,19 @@ def send(message: str, title: str = "CortexCICD Alert", color: str = "danger",
         logger.debug("[Slack] SLACK_WEBHOOK_URL not set — notification skipped.")
         return False
 
-    payload = {
-        "attachments": [
-            {
-                "color":      color,
-                "title":      title,
-                "text":       message,
-                "fields":     fields or [],
-                "footer":     "CortexCICD Self-Healing Platform",
-                "footer_icon": "https://raw.githubusercontent.com/CortexCICD/Self-Healing-CI-CD/main/app/static/images/logo.png",
-                "ts":         _now_ts(),
-            }
-        ]
+    attachment = {
+        "color":      color,
+        "title":      title,
+        "text":       message,
+        "fields":     fields or [],
+        "footer":     "CortexCICD Self-Healing Platform",
+        "ts":         _now_ts(),
     }
+    footer_icon = os.getenv("SLACK_FOOTER_ICON_URL", "").strip()
+    if footer_icon:
+        attachment["footer_icon"] = footer_icon
+
+    payload = {"attachments": [attachment]}
 
     try:
         data = json.dumps(payload).encode("utf-8")

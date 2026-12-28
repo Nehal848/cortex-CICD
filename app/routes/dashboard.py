@@ -60,7 +60,8 @@ def self_healing():
     redir = _require_login()
     if redir: return redir
     events = HealingEvent.query.order_by(HealingEvent.created_at.desc()).limit(100).all()
-    return render_template("self_healing.html", active_page="self_healing", events=events)
+    failed_runs = PipelineRun.query.filter_by(status="Failed").order_by(PipelineRun.created_at.desc()).limit(50).all()
+    return render_template("self_healing.html", active_page="self_healing", events=events, failed_runs=failed_runs)
 
 @dashboard_bp.route("/kubernetes")
 def kubernetes():

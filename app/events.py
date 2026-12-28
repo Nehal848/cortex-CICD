@@ -35,11 +35,11 @@ _subscribers: dict[int, queue.Queue] = {}
 _client_ips:  dict[int, str]         = {}
 _id_counter  = 0
 
-_MAX_CLIENTS = 50   # maximum concurrent SSE connections
-_MAX_PER_IP  = 5    # maximum concurrent connections per IP address
-_QUEUE_SIZE  = 100  # events buffered per client before dropping
+_MAX_CLIENTS = int(os.getenv("SSE_MAX_CLIENTS", "50"))   # maximum concurrent SSE connections
+_MAX_PER_IP  = int(os.getenv("SSE_MAX_PER_IP", "5"))     # maximum concurrent connections per IP address
+_QUEUE_SIZE  = int(os.getenv("SSE_QUEUE_SIZE", "100"))   # events buffered per client before dropping
 
-_REDIS_CHANNEL = "cortex:events"
+_REDIS_CHANNEL = os.getenv("SSE_REDIS_CHANNEL", "cortex:events")
 _INSTANCE_ID   = uuid.uuid4().hex[:12]
 _redis_pub_client = None
 _redis_sub_started = False

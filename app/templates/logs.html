@@ -45,60 +45,36 @@
         </tr>
       </thead>
       <tbody id="logs-table-body">
+        {% for run in runs %}
         <tr>
-          <td class="time-col">12:30:20.123</td>
-          <td><span class="log-badge badge-info">INFO</span></td>
-          <td class="log-msg">Application Started</td>
-          <td class="service-col">frontend-service</td>
-          <td class="details-col">—</td>
+          <td class="time-col">{{ run.created_at.strftime('%Y-%m-%d %H:%M:%S') if run.created_at else '—' }}</td>
+          <td>
+            {% if run.status == 'Failed' %}
+              <span class="log-badge badge-error">ERROR</span>
+            {% elif run.status == 'Healed' %}
+              <span class="log-badge badge-warning">WARNING</span>
+            {% else %}
+              <span class="log-badge badge-info">INFO</span>
+            {% endif %}
+          </td>
+          <td class="log-msg {% if run.status == 'Failed' %}error-text{% endif %}">Pipeline {{ run.run_id }} — {{ run.status }}</td>
+          <td class="service-col">{{ run.repo }}</td>
+          <td class="details-col">Branch: {{ run.branch }} · Trigger: {{ run.triggered_by }} · Risk: {{ run.risk_score }}/100</td>
           <td class="right-align"><button class="icon-btn-more"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
         </tr>
+        {% else %}
         <tr>
-          <td class="time-col">12:30:21.456</td>
-          <td><span class="log-badge badge-info">INFO</span></td>
-          <td class="log-msg">Request Received</td>
-          <td class="service-col">frontend-service</td>
-          <td class="details-col">GET /api/v1/users</td>
-          <td class="right-align"><button class="icon-btn-more"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
+          <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No pipeline logs recorded yet.</td>
         </tr>
-        <tr>
-          <td class="time-col">12:30:22.789</td>
-          <td><span class="log-badge badge-error">ERROR</span></td>
-          <td class="log-msg error-text">Database Timeout</td>
-          <td class="service-col">payment-service</td>
-          <td class="details-col">Connection timed out after 10s</td>
-          <td class="right-align"><button class="icon-btn-more"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
-        </tr>
-        <tr>
-          <td class="time-col">12:30:23.012</td>
-          <td><span class="log-badge badge-info">INFO</span></td>
-          <td class="log-msg">Auto Restart Triggered</td>
-          <td class="service-col">self-healing-service</td>
-          <td class="details-col">Restarting pod payment-service-7d9f8c</td>
-          <td class="right-align"><button class="icon-btn-more"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
-        </tr>
-        <tr>
-          <td class="time-col">12:30:25.345</td>
-          <td><span class="log-badge badge-info">INFO</span></td>
-          <td class="log-msg">Application Running</td>
-          <td class="service-col">payment-service</td>
-          <td class="details-col">Pod is healthy and running</td>
-          <td class="right-align"><button class="icon-btn-more"><i class="fa-solid fa-ellipsis-vertical"></i></button></td>
-        </tr>
+        {% endfor %}
       </tbody>
     </table>
     
     <!-- Table Footer / Pagination -->
     <div class="table-pagination-footer">
-      <span class="pagination-summary">Showing 1 to 5 of 125 logs</span>
+      <span class="pagination-summary">Showing {{ runs|length }} log entries</span>
       <div class="pagination-controls">
-        <button class="btn btn-pagination"><i class="fa-solid fa-chevron-left"></i></button>
         <button class="btn btn-pagination active">1</button>
-        <button class="btn btn-pagination">2</button>
-        <button class="btn btn-pagination">3</button>
-        <span class="pagination-ellipsis">...</span>
-        <button class="btn btn-pagination">25</button>
-        <button class="btn btn-pagination"><i class="fa-solid fa-chevron-right"></i></button>
       </div>
     </div>
   </div>

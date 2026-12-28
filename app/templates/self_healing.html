@@ -169,12 +169,12 @@
       <label>Pipeline Run</label>
       <select class="form-input" id="heal-run-select">
         <option value="">— Select a failed run —</option>
+        {% for run in failed_runs %}
+        <option value="{{ run.run_id }}">{{ run.run_id }} · {{ run.branch }} ({{ run.status }})</option>
+        {% endfor %}
         {% for event in events %}
         <option value="{{ event.run_id }}">{{ event.run_id }} · {{ event.failure_type }}</option>
         {% endfor %}
-        <!-- Fallback: always show common runs -->
-        <option value="RUN-4816">RUN-4816 · Dependency Resolution (Failed)</option>
-        <option value="RUN-4812">RUN-4812 · Build Script Error (Failed)</option>
       </select>
     </div>
     <div class="form-field">

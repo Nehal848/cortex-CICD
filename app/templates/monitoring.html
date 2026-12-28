@@ -255,3 +255,39 @@
     <button class="btn btn-outline-purple" id="btn-view-alerts"><i class="fa-solid fa-bell"></i> View Alerts</button>
   </div>
 {% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    async function syncMonitoring() {
+      try {
+        const [mRes, rRes] = await Promise.all([
+          fetch('/api/prometheus/metrics'),
+          fetch('/api/prometheus/http_rate'),
+        ]);
+        const vals = document.querySelectorAll('.monitoring-telemetry-row .status-card-value');
+        const bars = document.querySelectorAll('.monitoring-telemetry-row .progress-bar-fill');
+        if (mRes.ok) {
+          const m = await mRes.json();
+          if (vals[0] && m.cpu_percent != null) vals[0].textContent = `${m.cpu_percent}%`;
+          if (bars[0] && m.cpu_percent != null) bars[0].style.width = `${Math.min(100, m.cpu_percent)}%`;
+          if (vals[1] && m.memory_percent != null) vals[1].textContent = `${m.memory_percent}%`;
+          if (bars[1] && m.memory_percent != null) bars[1].style.width = `${Math.min(100, m.memory_percent)}%`;
+          if (vals[2] && m.network && m.network.rx_mb_per_sec != null) {
+            vals[2].textContent = `${m.network.rx_mb_per_sec} MB/s`;
+          }
+        }
+        if (rRes.ok) {
+          const r = await rRes.json();
+          if (vals[3] && r.requests_per_sec != null) {
+            vals[3].innerHTML = `${r.requests_per_sec} <span class="val-sub">/sec</span>`;
+          }
+        }
+      } catch (_err) {}
+    }
+    document.addEventListener('DOMContentLoaded', syncMonitoring);
+    const refreshBtn = document.querySelector('.page-actions-section .btn-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', syncMonitoring);
+  })();
+</script>
+{% endblock %}

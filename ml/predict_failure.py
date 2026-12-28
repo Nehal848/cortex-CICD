@@ -24,14 +24,20 @@ _model = None          # RandomForestClassifier
 _type_model = None     # RandomForestClassifier for failure type
 
 
+_EPHEMERAL_ML_KEY = os.urandom(32)
+
+
 def _model_hmac_key() -> bytes:
     """Derive HMAC key used to sign and verify cached ML pickle bundles."""
     secret = (
-        os.getenv("CORTEX_ENCLAVE_MASTER_KEY")
+        os.getenv("ML_MODEL_SIGNING_KEY")
+        or os.getenv("CORTEX_ENCLAVE_MASTER_KEY")
         or os.getenv("SECRET_KEY")
-        or "cortex-ml-dev-signing-key"
     )
-    return hashlib.sha256(secret.encode("utf-8")).digest()
+    if secret:
+        return hashlib.sha256(secret.encode("utf-8")).digest()
+    logger.warning("[ML] No signing key env var set (ML_MODEL_SIGNING_KEY / CORTEX_ENCLAVE_MASTER_KEY / SECRET_KEY) — using ephemeral process key.")
+    return _EPHEMERAL_ML_KEY
 
 
 def _sign_model_bytes(raw: bytes) -> str:

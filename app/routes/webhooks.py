@@ -206,7 +206,7 @@ def jenkins_webhook():
         return jsonify({"error": errors[0], "errors": errors}), 400
 
     run_id       = cleaned["run_id"]
-    job_name     = cleaned["job_name"] or "CortexCICD/Self-Healing-CI-CD"
+    job_name     = cleaned["job_name"] or os.getenv("DEFAULT_JENKINS_JOB", "CortexCICD/Self-Healing-CI-CD")
     build_number = cleaned["build_number"]
     result       = cleaned["result"]
     duration_ms  = cleaned["duration_ms"]
@@ -400,7 +400,7 @@ def _try_healing_from_alert(labels: dict, annotations: dict, triggered: list):
         run_id = f"INFRA-{int(datetime.now(timezone.utc).timestamp())}-{uuid.uuid4().hex[:6]}"
         run = PipelineRun(
             run_id=run_id,
-            repo="CortexCICD/Self-Healing-CI-CD",
+            repo=os.getenv("DEFAULT_JENKINS_JOB", "CortexCICD/Self-Healing-CI-CD"),
             branch="main",
             status="Failed",
             triggered_by="PrometheusAlert",

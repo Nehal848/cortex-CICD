@@ -1,6 +1,18 @@
 import os
 from datetime import timedelta
 
+
+def _env_bool(key: str, default: bool = False) -> bool:
+    return os.getenv(key, str(default)).strip().lower() in ("true", "1", "yes", "on")
+
+
+def _env_int(key: str, default: int) -> int:
+    try:
+        return int(os.getenv(key, str(default)))
+    except ValueError:
+        return default
+
+
 class Config:
     ENV = os.getenv("FLASK_ENV", "development")
     SECRET_KEY = os.getenv("SECRET_KEY", "super-secret-default-key")
@@ -23,14 +35,32 @@ class Config:
     ALERTMANAGER_TOKEN     = os.getenv("ALERTMANAGER_TOKEN", "")
     CORTEX_API_TOKEN       = os.getenv("CORTEX_API_TOKEN", "")
     REDIS_URL              = os.getenv("REDIS_URL", "")
-    TRUSTED_PROXY_COUNT    = int(os.getenv("TRUSTED_PROXY_COUNT", "0"))
-    STRICT_WEBHOOK_VERIFICATION = os.getenv("STRICT_WEBHOOK_VERIFICATION", "false").lower() in ("true", "1")
+    TRUSTED_PROXY_COUNT    = _env_int("TRUSTED_PROXY_COUNT", 0)
+    STRICT_WEBHOOK_VERIFICATION = _env_bool("STRICT_WEBHOOK_VERIFICATION", False)
+
+    # Feature & mock gates
+    ALLOW_MOCK_INTEGRATIONS = _env_bool("ALLOW_MOCK_INTEGRATIONS", ENV != "production")
+    SEED_DEMO_DATA          = _env_bool("SEED_DEMO_DATA", ENV != "production")
+
+    # Project / cluster defaults
+    DEFAULT_JENKINS_JOB     = os.getenv("DEFAULT_JENKINS_JOB", "CortexCICD/Self-Healing-CI-CD")
+    DEFAULT_K8S_NAMESPACE   = os.getenv("K8S_NAMESPACE", "default")
+    DEFAULT_DEPLOYMENT_NAME = os.getenv("DEFAULT_DEPLOYMENT_NAME", "cortex-api")
+    DEFAULT_SCAN_IMAGE      = os.getenv("DEFAULT_SCAN_IMAGE", "cortex-api:latest")
+
+    # Runtime tuning & thresholds
+    HEALING_POLL_INTERVAL_SECS  = _env_int("HEALING_POLL_INTERVAL_SECS", 30)
+    HEALING_MAX_REPLICAS        = _env_int("HEALING_MAX_REPLICAS", 5)
+    STATUS_POLLER_INTERVAL_SECS = _env_int("STATUS_POLLER_INTERVAL_SECS", 15)
+    SSE_MAX_CLIENTS             = _env_int("SSE_MAX_CLIENTS", 50)
+    SSE_MAX_PER_IP              = _env_int("SSE_MAX_PER_IP", 5)
+    SSE_QUEUE_SIZE              = _env_int("SSE_QUEUE_SIZE", 100)
 
     # Security & Cookie hardening
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() in ("true", "1")
-    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", False)
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=_env_int("SESSION_LIFETIME_HOURS", 8))
 
     @classmethod
     def validate_production_security(cls, config: dict | None = None):

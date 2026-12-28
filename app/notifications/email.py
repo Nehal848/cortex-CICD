@@ -26,6 +26,7 @@ def _get_config() -> dict:
         "port":  int(os.getenv("SMTP_PORT", "587")),
         "user":  os.getenv("SMTP_USER", ""),
         "pass":  smtp_pass,
+        "from":  os.getenv("SMTP_FROM", ""),
         "to":    os.getenv("ALERT_EMAIL_TO", ""),
     }
 
@@ -49,7 +50,8 @@ def send(subject: str, html_body: str, plain_body: str = "") -> bool:
     cfg = _get_config()
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"]    = f"CortexCICD <{cfg['user']}>"
+    sender = cfg["from"] or cfg["user"]
+    msg["From"]    = f"CortexCICD <{sender}>"
     msg["To"]      = cfg["to"]
 
     if plain_body:

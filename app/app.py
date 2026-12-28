@@ -40,7 +40,8 @@ def create_app(test_config: dict | None = None, enable_background: bool = True):
     app.config.from_object(Config)
 
     from datetime import timedelta
-    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
+    _session_hours = int(os.getenv("SESSION_LIFETIME_HOURS", "8"))
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=_session_hours)
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -231,7 +232,11 @@ def create_app(test_config: dict | None = None, enable_background: bool = True):
             db.create_all()
             _migrate_schema()   # Dialect-safe additive column migrations
             _seed_defaults(app)
-            if not test_config:
+            _seed_demo = os.getenv(
+                "SEED_DEMO_DATA",
+                "true" if app.config.get("ENV", "development") != "production" else "false",
+            ).lower() in ("true", "1", "yes", "on")
+            if not test_config and _seed_demo:
                 _seed_if_empty()
 
     # ── Boot TEE enclave & migrate secrets ────────────────────────
@@ -366,16 +371,18 @@ def _migrate_schema():
 
 # ── DB Seed ────────────────────────────────────────────────────────
 
-_DEFAULT_SETTINGS = {
-    "slack_notifications": "true",
-    "pagerduty_escalation": "true",
-    "cpu_threshold": "85",
-    "memory_threshold": "80",
-    "auto_rollback": "true",
-    "auto_restart_pods": "true",
-    "jenkins_url": os.getenv("JENKINS_URL", "http://localhost:8080"),
-    "prometheus_url": os.getenv("PROMETHEUS_URL", "http://localhost:9090"),
-}
+def _get_default_settings(app) -> dict[str, str]:
+    """Build default PlatformSetting values after .env has been loaded."""
+    return {
+        "slack_notifications": "true",
+        "pagerduty_escalation": "true",
+        "cpu_threshold": "85",
+        "memory_threshold": "80",
+        "auto_rollback": "true",
+        "auto_restart_pods": "true",
+        "jenkins_url": app.config.get("JENKINS_URL") or os.getenv("JENKINS_URL", "http://localhost:8080"),
+        "prometheus_url": app.config.get("PROMETHEUS_URL") or os.getenv("PROMETHEUS_URL", "http://localhost:9090"),
+    }
 
 
 def _seed_defaults(app):
@@ -395,7 +402,7 @@ def _seed_defaults(app):
         )
 
     existing_keys = {s.key for s in PlatformSetting.query.all()}
-    for key, val in _DEFAULT_SETTINGS.items():
+    for key, val in _get_default_settings(app).items():
         if key not in existing_keys:
             db.session.add(PlatformSetting(key=key, value=str(val)))
 

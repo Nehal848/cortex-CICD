@@ -2,13 +2,13 @@ import pytest
 from app.app import create_app
 
 @pytest.fixture
-def client():
-    app = create_app()
-    app.config["TESTING"] = True
+def client(app):
     with app.test_client() as client:
         # Mock logged-in session for API tests
         with client.session_transaction() as sess:
             sess["logged_in"] = True
+            sess["username"] = "admin"
+            sess["role"] = "admin"
         yield client
 
 def test_index_page(client):
@@ -31,8 +31,22 @@ def test_api_stats(client):
     assert "success_rate" in data
     assert "total_deps" in data
 
-def test_api_predict(client):
+def test_api_predict(client, app):
     """Verify ML prediction API."""
+    from app.db import db
+    from app.models import PipelineRun
+    with app.app_context():
+        if not PipelineRun.query.filter_by(run_id="RUN-4816").first():
+            db.session.add(PipelineRun(
+                run_id="RUN-4816",
+                repo="CortexCICD/Self-Healing-CI-CD",
+                branch="main",
+                status="Failed",
+                triggered_by="GitPush",
+                duration_secs=55,
+                risk_score=91,
+            ))
+            db.session.commit()
     response = client.get("/api/predict/RUN-4816")
     assert response.status_code == 200
     data = response.get_json()

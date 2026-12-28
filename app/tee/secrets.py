@@ -50,8 +50,8 @@ def get(key: str, default: str = "") -> str:
         val = secure_storage.retrieve_secret(key, "")
         if val:
             return val
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("[TEE Secrets] Sealed storage lookup failed for '%s': %s", key, exc)
     return os.getenv(key, default)
 
 

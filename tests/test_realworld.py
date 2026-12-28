@@ -481,3 +481,69 @@ def test_http_security_headers_and_proxyfix(anon_client, app):
         assert "Strict-Transport-Security" in sec_resp.headers
     finally:
         app.config["SESSION_COOKIE_SECURE"] = old_sec
+
+
+def test_worker_leader_lock_single_and_multi_replica(monkeypatch):
+    import socket
+    import worker
+
+    # Without REDIS_URL -> single-node mode always returns True
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    assert worker._acquire_leader_lock() is True
+
+    # Simulate Redis lock states
+    store = {}
+
+    class FakeRedis:
+        def set(self, key, val, nx=False, ex=None):
+            if nx and key in store:
+                return False
+            store[key] = val
+            return True
+
+        def get(self, key):
+            return store.get(key)
+
+        def expire(self, key, ttl):
+            return True
+
+    fake_redis_mod = types.SimpleNamespace(
+        Redis=types.SimpleNamespace(from_url=lambda *a, **kw: FakeRedis())
+    )
+    monkeypatch.setenv("REDIS_URL", "redis://fake:6379/0")
+    monkeypatch.setitem(__import__("sys").modules, "redis", fake_redis_mod)
+
+    # First acquisition succeeds
+    assert worker._acquire_leader_lock(lock_key="cortex:test:leader") is True
+    # Re-acquiring owned lock renews and succeeds
+    assert worker._acquire_leader_lock(lock_key="cortex:test:leader") is True
+    # Held by another replica -> returns False
+    store["cortex:test:leader"] = f"other-host-{socket.gethostname()}:99999"
+    assert worker._acquire_leader_lock(lock_key="cortex:test:leader") is False
+
+
+def test_async_healing_enqueue_returns_202(client, app, monkeypatch):
+    from app.healing import scheduler
+
+    called = []
+
+    class FakeEngine:
+        def handle_failure(self, run_id, ctx=None):
+            called.append((run_id, ctx))
+            return {"success": True, "outcome": "Resolved"}
+
+    monkeypatch.setattr(scheduler, "_engine", FakeEngine())
+    monkeypatch.setattr(scheduler, "_app", app)
+
+    resp = client.post("/api/heal/RUN-ASYNC-1?async=true", json={"failure_type": "OOM"})
+    assert resp.status_code == 202
+    data = resp.get_json()
+    assert data["queued"] is True
+    assert data["run_id"] == "RUN-ASYNC-1"
+
+    import time
+    for _ in range(20):
+        if called:
+            break
+        time.sleep(0.05)
+    assert called and called[0][0] == "RUN-ASYNC-1"

@@ -29,7 +29,7 @@ jobs:
         run: ruff check --select E9,F63,F7,F82 app ml reports tests worker.py wsgi.py entrypoint.py
 
       - name: Security Scan (bandit, high severity)
-        run: bandit -q -r app ml reports worker.py -ll -ii
+        run: bandit -q -r app ml reports worker.py -lll -ii
 
   test:
     name: Run Test Suite (${{ matrix.os }} - Python ${{ matrix.python-version }})

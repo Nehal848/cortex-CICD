@@ -86,8 +86,8 @@ def trigger_pipeline(
                 matched = next((j for j in jobs if j["name"] == job_name), None)
                 if matched:
                     jenkins_build_num = matched.get("last_build_number")
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("[Pipeline] Build number lookup skipped for %s: %s", job_name, exc)
 
     except Exception as exc:
         jenkins_result = {"success": False, "message": str(exc), "mock": True}

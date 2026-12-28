@@ -10,10 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
         curl \
         ca-certificates \
+        tar \
     && \
-    # Syft (SBOM generator — may also be invoked from worker)
-    curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh \
-        | sh -s -- -b /usr/local/bin v1.14.0 && \
+    # Syft (SBOM generator — SHA-256 verified)
+    SYFT_VERSION="1.14.0" && \
+    curl -sSfL "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz" \
+        -o /tmp/syft.tar.gz && \
+    echo "21653debfeccb278576ffdd85b5dbe8cd44fcb820cae71e887a6ac2efb399d37  /tmp/syft.tar.gz" | sha256sum -c - && \
+    tar -xzf /tmp/syft.tar.gz -C /usr/local/bin syft && rm /tmp/syft.tar.gz && \
     rm -rf /var/lib/apt/lists/*
 
 # Create dedicated non-root service account with explicit numeric UID for Kubernetes runAsNonRoot

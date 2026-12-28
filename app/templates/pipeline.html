@@ -22,15 +22,15 @@
 
   <!-- Top 5x Stats Cards Bar -->
   <section class="pipeline-stats-row">
-    <!-- Card 1: Today's Builds -->
+    <!-- Card 1: Total Builds -->
     <div class="dashboard-card stat-card-item">
       <div class="card-visual-container">
         <div class="visual-icon-bg blue"><i class="fa-solid fa-square-poll-vertical"></i></div>
       </div>
       <div>
-        <div class="card-label">Today's Builds</div>
-        <div class="card-value" id="stat-todays-builds">18</div>
-        <div class="card-meta success-text"><i class="fa-solid fa-arrow-trend-up"></i> +2 vs yesterday</div>
+        <div class="card-label">Recent Builds</div>
+        <div class="card-value" id="stat-todays-builds">{{ pipeline_stats.total_builds if pipeline_stats else runs|length }}</div>
+        <div class="card-meta success-text"><i class="fa-solid fa-database"></i> Live from DB</div>
       </div>
     </div>
 
@@ -41,8 +41,8 @@
       </div>
       <div>
         <div class="card-label">Success Rate</div>
-        <div class="card-value" id="stat-success-rate">94%</div>
-        <div class="card-meta success-text"><i class="fa-solid fa-arrow-trend-up"></i> +4% vs yesterday</div>
+        <div class="card-value" id="stat-success-rate">{{ pipeline_stats.success_rate if pipeline_stats else 0 }}%</div>
+        <div class="card-meta success-text"><i class="fa-solid fa-circle-check"></i> Includes healed</div>
       </div>
     </div>
 
@@ -53,8 +53,8 @@
       </div>
       <div>
         <div class="card-label">Average Build Time</div>
-        <div class="card-value" id="stat-avg-time">4.5 min</div>
-        <div class="card-meta success-text"><i class="fa-solid fa-arrow-trend-down"></i> -0.6 min vs yesterday</div>
+        <div class="card-value" id="stat-avg-time">{{ pipeline_stats.avg_build_mins if pipeline_stats else 0 }} min</div>
+        <div class="card-meta success-text"><i class="fa-solid fa-gauge"></i> Completed runs</div>
       </div>
     </div>
 
@@ -65,8 +65,8 @@
       </div>
       <div>
         <div class="card-label">Failed Builds</div>
-        <div class="card-value" id="stat-failed-builds">2</div>
-        <div class="card-meta success-text"><i class="fa-solid fa-arrow-trend-down"></i> -1 vs yesterday</div>
+        <div class="card-value" id="stat-failed-builds">{{ pipeline_stats.failed_builds if pipeline_stats else 0 }}</div>
+        <div class="card-meta success-text"><i class="fa-solid fa-triangle-exclamation"></i> Needs attention</div>
       </div>
     </div>
 
@@ -77,8 +77,8 @@
       </div>
       <div>
         <div class="card-label">Auto Recoveries</div>
-        <div class="card-value" id="stat-auto-recoveries">2</div>
-        <div class="card-meta success-text"><i class="fa-solid fa-arrow-trend-up"></i> +1 vs yesterday</div>
+        <div class="card-value" id="stat-auto-recoveries">{{ pipeline_stats.auto_recoveries if pipeline_stats else 0 }}</div>
+        <div class="card-meta success-text"><i class="fa-solid fa-bolt"></i> Healed by Cortex</div>
       </div>
     </div>
   </section>

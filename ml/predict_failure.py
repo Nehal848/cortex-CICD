@@ -70,8 +70,8 @@ def _save_model_bundle(bundle: dict) -> None:
             for old in archives[3:]:
                 try:
                     old.unlink()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("[ML] Could not prune archive %s: %s", old, exc)
         except Exception as exc:
             logger.warning("[ML] Could not archive old model: %s", exc)
 
@@ -219,8 +219,8 @@ def _train() -> bool:
                 try:
                     from app.observability import set_ml_accuracy
                     set_ml_accuracy(mean_acc)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.debug("[ML] Could not publish accuracy gauge: %s", exc)
         except Exception as exc:
             logger.warning("[ML] CV scoring failed: %s", exc)
 

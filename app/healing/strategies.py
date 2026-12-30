@@ -160,7 +160,8 @@ class ScaleUpStrategy(BaseStrategy):
             deployments = k8s_client.list_deployments(namespace)
             dep = next((d for d in deployments if d["name"] == dep_name), None)
             current = dep["replicas"] if dep else 1
-            max_replicas = int(os.getenv("HEALING_MAX_REPLICAS", "5"))
+            from app.config import _env_int
+            max_replicas = _env_int("HEALING_MAX_REPLICAS", 5)
             new_replicas = min(current + 1, max_replicas)
 
             actions.append(f"Current replicas: {current} — scaling to {new_replicas}")

@@ -280,7 +280,11 @@
         if (rRes.ok) {
           const r = await rRes.json();
           if (vals[3] && r.requests_per_sec != null) {
-            vals[3].innerHTML = `${r.requests_per_sec} <span class="val-sub">/sec</span>`;
+            vals[3].textContent = `${r.requests_per_sec} `;
+            const unit = document.createElement('span');
+            unit.className = 'val-sub';
+            unit.textContent = '/sec';
+            vals[3].appendChild(unit);
           }
         }
       } catch (_err) {}

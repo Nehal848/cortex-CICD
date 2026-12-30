@@ -40,7 +40,8 @@ def create_app(test_config: dict | None = None, enable_background: bool = True):
     app.config.from_object(Config)
 
     from datetime import timedelta
-    _session_hours = int(os.getenv("SESSION_LIFETIME_HOURS", "8"))
+    from app.config import _env_int
+    _session_hours = _env_int("SESSION_LIFETIME_HOURS", 8)
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=_session_hours)
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"

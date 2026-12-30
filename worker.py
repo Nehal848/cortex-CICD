@@ -143,8 +143,9 @@ def main(run_once: bool = False) -> None:
     signal.signal(signal.SIGINT, _handle_signal)
     signal.signal(signal.SIGTERM, _handle_signal)
 
-    tick_secs = int(os.getenv("WORKER_TICK_SECS", "30"))
-    lock_ttl = int(os.getenv("WORKER_LOCK_TTL_SECS", "45"))
+    from app.config import _env_int
+    tick_secs = _env_int("WORKER_TICK_SECS", 30)
+    lock_ttl = _env_int("WORKER_LOCK_TTL_SECS", 45)
     while not stop_event.wait(timeout=tick_secs):
         try:
             now_leader = _acquire_leader_lock(ttl_secs=lock_ttl)

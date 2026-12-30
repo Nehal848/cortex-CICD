@@ -23,8 +23,9 @@ _app = None
 _db = None
 
 import os
+from app.config import _env_int
 
-POLL_INTERVAL = int(os.getenv("STATUS_POLLER_INTERVAL_SECS", "15"))  # seconds between full sweeps
+POLL_INTERVAL = _env_int("STATUS_POLLER_INTERVAL_SECS", 15)  # seconds between full sweeps
 
 
 def start(app, db):

@@ -15,7 +15,11 @@ def run_pipeline():
     role_err = check_role("operator")
     if role_err:
         return role_err
-    data = request.json or {}
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required."}), 400
     from app.validation import validate_pipeline_run
     cleaned, errors = validate_pipeline_run(data)
     if errors:
@@ -74,7 +78,14 @@ def api_ml_retrain():
         return role_err
     try:
         from ml.predict_failure import retrain_from_database
-        raw_min = (request.json or {}).get("min_samples", 5)
+        body = request.get_json(silent=True)
+        if body is None:
+            body = {}
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON object required."}), 400
+        raw_min = body.get("min_samples", 5)
+        if isinstance(raw_min, bool):
+            return jsonify({"error": "'min_samples' must be an integer."}), 400
         try:
             min_samples = int(raw_min)
         except (TypeError, ValueError):
@@ -93,7 +104,12 @@ def api_analyze():
         return auth
     try:
         from app.validation import validate_analyze
-        cleaned, errors = validate_analyze(request.json or {})
+        body = request.get_json(silent=True)
+        if body is None:
+            body = {}
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON object required."}), 400
+        cleaned, errors = validate_analyze(body)
         if errors:
             return jsonify({"errors": errors}), 400
         from app.services.prediction_service import analyze_failure
@@ -118,7 +134,11 @@ def api_heal(run_id):
     if role_err:
         return role_err
     try:
-        payload = request.json or {}
+        payload = request.get_json(silent=True)
+        if payload is None:
+            payload = {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "JSON object required."}), 400
         run_async = (
             str(request.args.get("async", "")).lower() in ("true", "1")
             or bool(payload.get("async"))

@@ -30,11 +30,10 @@ def _verify_credentials(username: str, password: str) -> tuple[bool, str]:
     if user and check_password_hash(user.password_hash, password):
         return True, user.role or "viewer"
 
-    # Allow env/config fallback only when no DB user exists or custom env password is configured
-    if hmac.compare_digest(username, expected_user):
-        if user is None or (expected_pass and expected_pass != "admin"):
-            if hmac.compare_digest(password, expected_pass):
-                return True, "admin"
+    # Allow env/config fallback only when no DB user exists yet
+    if user is None and hmac.compare_digest(username, expected_user):
+        if expected_pass and hmac.compare_digest(password, expected_pass):
+            return True, "admin"
     return False, "viewer"
 
 
@@ -57,6 +56,7 @@ def login():
         ok, user_role = _verify_credentials(username, password)
         if ok:
             clear_login_failures(client_ip, username)
+            session.clear()
             session["logged_in"] = True
             session["username"] = username
             session["role"] = user_role

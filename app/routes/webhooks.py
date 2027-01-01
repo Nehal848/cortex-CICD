@@ -102,7 +102,11 @@ def github_webhook():
         return jsonify({"error": "Invalid signature"}), 401
 
     event = request.headers.get("X-GitHub-Event", "unknown")
-    data  = request.get_json(silent=True) or {}
+    data  = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required."}), 400
 
     # Only act on push to non-gh-pages branches, or PR open/sync
     if event == "push":
@@ -139,9 +143,15 @@ def github_webhook():
             return jsonify({"status": "skipped", "reason": f"action={action}"}), 200
 
         pr     = data.get("pull_request", {})
+        if not isinstance(pr, dict):
+            return jsonify({"error": "Invalid pull_request payload."}), 400
         branch = pr.get("head", {}).get("ref", "unknown")
         repo   = data.get("repository", {}).get("full_name", "unknown/unknown")
-        pr_files = int(pr.get("changed_files") or 10)
+        raw_pr_files = pr.get("changed_files")
+        try:
+            pr_files = int(raw_pr_files) if raw_pr_files is not None and not isinstance(raw_pr_files, bool) else 10
+        except (TypeError, ValueError):
+            pr_files = 10
         pr_title = str(pr.get("title") or "")[:250] or None
 
         logger.info("[Webhook/GitHub] PR %s on %s/%s (files=%d)", action, repo, branch, pr_files)
@@ -199,7 +209,11 @@ def jenkins_webhook():
         logger.warning("[Webhook/Jenkins] Unauthorized request rejected.")
         return jsonify({"error": "Unauthorized"}), 401
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required."}), 400
     from app.validation import validate_webhook_jenkins
     cleaned, errors = validate_webhook_jenkins(data)
     if errors:
@@ -293,8 +307,14 @@ def prometheus_webhook():
         logger.warning("[Webhook/Prometheus] Unauthorized request rejected.")
         return jsonify({"error": "Unauthorized"}), 401
 
-    data   = request.get_json(silent=True) or {}
+    data   = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required."}), 400
     alerts = data.get("alerts", [])
+    if not isinstance(alerts, list):
+        return jsonify({"error": "'alerts' must be a list."}), 400
 
     if not alerts:
         return jsonify({"status": "ok", "processed": 0}), 200
@@ -307,6 +327,8 @@ def prometheus_webhook():
         healing_triggered = []
 
         for alert_data in alerts:
+            if not isinstance(alert_data, dict):
+                continue
             labels      = alert_data.get("labels", {})
             annotations = alert_data.get("annotations", {})
             alert_name  = labels.get("alertname", "Unknown Alert")

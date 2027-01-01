@@ -55,6 +55,8 @@ def platform_settings():
             else:
                 return jsonify({"error": f"Invalid boolean value for '{key}'."}), 400
         elif key in _PCT_SETTINGS:
+            if isinstance(raw_val, bool):
+                return jsonify({"error": f"'{key}' must be an integer between 1 and 100."}), 400
             try:
                 pct = int(raw_val)
             except (TypeError, ValueError):
@@ -111,9 +113,16 @@ def manage_api_token():
         db.session.commit()
         return jsonify({"status": "revoked", "username": user.username}), 200
 
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    if body is None:
+        body = {}
+    if not isinstance(body, dict):
+        return jsonify({"error": "JSON object required."}), 400
+    raw_days = body.get("expires_days", 30)
+    if isinstance(raw_days, bool):
+        return jsonify({"error": "'expires_days' must be an integer between 1 and 365."}), 400
     try:
-        expires_days = int(body.get("expires_days", 30))
+        expires_days = int(raw_days)
     except (TypeError, ValueError):
         return jsonify({"error": "'expires_days' must be an integer between 1 and 365."}), 400
     if not (1 <= expires_days <= 365):
@@ -164,7 +173,11 @@ def manage_users():
             ]
         }), 200
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON object required."}), 400
     username = (data.get("username") or "").strip()
     password = (data.get("password") or "").strip()
     role = (data.get("role") or "viewer").strip().lower()

@@ -326,12 +326,25 @@
         if (!res.ok) return;
         const data = await res.json();
         const s = data.summary || {};
+        const pods = Array.isArray(data.pods) ? data.pods : [];
+        const total = s.total_pods || pods.length || 0;
+        const running = s.running_pods ?? pods.filter(p => p.phase === 'Running').length;
+        const restarted = pods.filter(p => (p.restarts || 0) > 0).length;
+        const failed = s.failed_pods ?? pods.filter(p => p.phase === 'Failed').length;
         const vals = document.querySelectorAll('.k8s-status-grid .status-card-value');
+        const bars = document.querySelectorAll('.k8s-status-grid .progress-bar-fill');
+        const pct = n => total > 0 ? `${Math.min(100, Math.round((n / total) * 100))}%` : '0%';
         if (vals.length >= 4) {
-          vals[0].textContent = s.total_pods ?? 0;
-          vals[1].textContent = s.running_pods ?? 0;
-          vals[2].textContent = s.pending_pods ?? 0;
-          vals[3].textContent = s.failed_pods ?? 0;
+          vals[0].textContent = running;
+          vals[1].textContent = running;
+          vals[2].textContent = restarted;
+          vals[3].textContent = failed;
+        }
+        if (bars.length >= 4) {
+          bars[0].style.width = pct(running);
+          bars[1].style.width = pct(running);
+          bars[2].style.width = pct(restarted);
+          bars[3].style.width = pct(failed);
         }
       } catch (_err) {}
     }

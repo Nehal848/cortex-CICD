@@ -60,11 +60,13 @@ def _str(value, field: str, max_len: int = 120,
 
 def _int_range(value, field: str, lo: int, hi: int,
                required: bool = True) -> tuple[int, str | None]:
-    """Validate integer within [lo, hi]."""
+    """Validate integer within [lo, hi] (explicitly rejecting booleans)."""
     if value is None:
         if required:
             return 0, f"'{field}' is required"
         return 0, None
+    if isinstance(value, bool):
+        return 0, f"'{field}' must be an integer"
     try:
         n = int(value)
     except (TypeError, ValueError):
@@ -132,7 +134,7 @@ def validate_security_scan(data: dict) -> tuple[dict, list[str]]:
     )
     if e:
         errors.append(e)
-    elif image and not _IMAGE_RE.match(image):
+    elif image and (".." in image or not _IMAGE_RE.match(image)):
         errors.append("'image' contains invalid characters")
 
     return {"image": image or "cortex-api:latest"}, errors
@@ -291,7 +293,19 @@ def validate_service_url(url: str | None, field: str) -> tuple[str, str | None]:
         ip_obj = ipaddress.ip_address(host)
         if ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast:
             return "", f"'{field}' points to a disallowed link-local or unspecified IP."
+        if getattr(ip_obj, "ipv4_mapped", None):
+            mapped = ip_obj.ipv4_mapped
+            if mapped.is_link_local or mapped.is_unspecified or mapped.is_multicast:
+                return "", f"'{field}' points to a disallowed link-local or unspecified IP."
     except ValueError:
-        pass  # DNS hostname — allowed (e.g. jenkins, prometheus, jenkins.company.internal)
+        # Catch alternate IPv4 encodings (hex 0xa9fea9fe, decimal 2852039166, octal 0251.0376.0251.0376)
+        import socket
+        try:
+            packed = socket.inet_aton(host)
+            ip_obj = ipaddress.IPv4Address(packed)
+            if ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast:
+                return "", f"'{field}' points to a disallowed link-local or unspecified IP."
+        except OSError:
+            pass  # DNS hostname — allowed (e.g. jenkins, prometheus, jenkins.company.internal)
 
     return raw.rstrip("/"), None

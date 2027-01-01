@@ -101,7 +101,13 @@ def k8s_pods():
         return auth
     try:
         from app.integrations import k8s_client as k8s
-        ns = request.args.get("namespace", None)
+        from app.validation import sanitize_k8s_identifier
+        raw_ns = request.args.get("namespace", None)
+        ns = None
+        if raw_ns is not None and raw_ns != "":
+            ns = sanitize_k8s_identifier(raw_ns, "")
+            if not ns:
+                return jsonify({"error": "Invalid namespace."}), 400
         return jsonify({"pods": k8s.list_pods(ns), "summary": k8s.get_cluster_summary()})
     except Exception as exc:
         logger.exception("[InfraAPI] k8s_pods error: %s", exc)
@@ -160,7 +166,12 @@ def k8s_restart_pod(pod_name):
     try:
         from app.integrations import k8s_client as k8s
         from app.validation import sanitize_k8s_identifier
-        raw_ns = request.json.get("namespace", "default") if request.json else "default"
+        body = request.get_json(silent=True)
+        if body is None:
+            body = {}
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON object required."}), 400
+        raw_ns = body.get("namespace", "default")
         safe_pod = sanitize_k8s_identifier(pod_name, "")
         if not safe_pod:
             return jsonify({"error": "Invalid pod name."}), 400
@@ -183,7 +194,12 @@ def k8s_scale(deployment_name):
     try:
         from app.integrations import k8s_client as k8s
         from app.validation import validate_k8s_scale
-        cleaned, errors = validate_k8s_scale(request.json or {})
+        body = request.get_json(silent=True)
+        if body is None:
+            body = {}
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON object required."}), 400
+        cleaned, errors = validate_k8s_scale(body)
         if errors:
             return jsonify({"errors": errors}), 400
         return jsonify(k8s.scale_deployment(
@@ -218,7 +234,10 @@ def jenkins_trigger(job_name):
         return role_err
     try:
         from app.integrations import jenkins_client as jc
-        return jsonify(jc.trigger_build(job_name, request.json or None))
+        params = request.get_json(silent=True)
+        if params is not None and not isinstance(params, dict):
+            return jsonify({"error": "JSON object required."}), 400
+        return jsonify(jc.trigger_build(job_name, params or None))
     except Exception as exc:
         logger.exception("[InfraAPI] jenkins_trigger error: %s", exc)
         return jsonify({"error": "Failed to trigger Jenkins build."}), 500

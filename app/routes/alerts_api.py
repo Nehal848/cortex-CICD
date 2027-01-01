@@ -30,6 +30,9 @@ def alerts_history():
     try:
         page     = max(1, int(request.args.get("page", 1)))
         per_page = min(100, max(1, int(request.args.get("per_page", 20))))
+    except (TypeError, ValueError):
+        return jsonify({"error": "'page' and 'per_page' must be integers."}), 400
+    try:
         from app.services.alert_service import get_alert_history
         return jsonify(get_alert_history(page, per_page))
     except Exception as exc:
@@ -84,7 +87,12 @@ def alert_silence(alert_id):
         return role_err
     try:
         from app.validation import validate_alert_silence
-        cleaned, errors = validate_alert_silence(request.json or {})
+        body = request.get_json(silent=True)
+        if body is None:
+            body = {}
+        if not isinstance(body, dict):
+            return jsonify({"error": "JSON object required."}), 400
+        cleaned, errors = validate_alert_silence(body)
         if errors:
             return jsonify({"errors": errors}), 400
         from app.services.alert_service import silence_alert
